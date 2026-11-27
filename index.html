@@ -547,11 +547,13 @@
     .auth-intro { margin: 8px 0 20px; color: var(--muted); font-size: 12px; line-height: 1.6; }
     .auth-form { display: grid; gap: 10px; text-align: left; }
     .auth-form label { color: #dce7ef; font-size: 11px; font-weight: 750; }
-    .auth-pin-input, .admin-secret-input {
-      width: 100%; min-width: 0; min-height: 49px; padding: 0 14px; border: 1px solid rgba(160,185,208,.2);
-      border-radius: 12px; color: #f2f7fb; background: #090f16; text-align: center;
-      font-size: 22px; font-weight: 800; letter-spacing: .28em; font-variant-numeric: tabular-nums;
+    .auth-email-input, .auth-pin-input, .admin-input {
+      width: 100%; min-width: 0; min-height: 46px; padding: 0 13px; border: 1px solid rgba(160,185,208,.2);
+      border-radius: 12px; color: #f2f7fb; background: #090f16; font-size: 15px; font-weight: 650;
     }
+    .auth-email-input { text-align: left; letter-spacing: normal; font-size: 15px; }
+    .auth-pin-input { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: .28em; font-variant-numeric: tabular-nums; }
+    .auth-email-input::placeholder { color: #536578; }
     .auth-pin-input::placeholder { color: #536578; letter-spacing: .18em; }
     .auth-submit {
       width: 100%; min-height: 46px; border: 0; border-radius: 12px; color: #06231e;
@@ -585,12 +587,18 @@
     .admin-head h2 { margin: 0; font-size: 17px; }
     .admin-head p { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
     .admin-close { min-width: 32px; min-height: 32px; border: 1px solid var(--border); border-radius: 9px; color: #dce7ef; background: rgba(255,255,255,.04); }
-    .admin-auth-area { display: grid; gap: 10px; max-width: 420px; margin: 10px auto 4px; }
-    .admin-auth-area label, .admin-config label { color: #dce7ef; font-size: 10px; font-weight: 750; }
-    .admin-secret-input { text-align: left; letter-spacing: .08em; font-size: 14px; }
+    .admin-create-section { margin-bottom: 12px; padding: 13px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,.025); }
+    .admin-create-section h3 { margin: 0 0 10px; font-size: 13px; }
+    .admin-create-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .admin-form-field { display: grid; gap: 5px; min-width: 0; }
+    .admin-form-field label, .admin-config label, .admin-user-field label { color: #dce7ef; font-size: 10px; font-weight: 750; }
+    .admin-wide { grid-column: 1 / -1; }
+    .admin-input { min-height: 37px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; color: #edf3f8; background: #0b121a; font-size: 12px; }
+    .admin-help { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+    .admin-create-submit { justify-self: start; }
     .admin-config { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,.025); }
     .admin-config-field { display: grid; gap: 6px; flex: 1 1 160px; min-width: 0; }
-    .admin-config input { width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; color: #edf3f8; background: #0b121a; }
+    .admin-config input { width: 100%; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; color: #edf3f8; background: #0b121a; }
     .admin-btn { min-height: 36px; padding: 0 12px; border: 1px solid rgba(120,213,194,.24); border-radius: 9px; color: #dff7f0; background: rgba(120,213,194,.09); font-size: 10px; font-weight: 800; }
     .admin-btn:disabled { opacity: .5; cursor: wait; }
     .admin-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px; margin: 13px 0; }
@@ -598,11 +606,17 @@
     .admin-generated { margin: 12px 0; padding: 13px; border: 1px solid rgba(120,213,194,.28); border-radius: 12px; background: rgba(120,213,194,.07); }
     .admin-generated small { display: block; color: var(--muted); font-size: 10px; }
     .admin-generated strong { display: inline-block; margin: 4px 10px 7px 0; color: #a9ecdd; font-size: 25px; letter-spacing: .22em; font-variant-numeric: tabular-nums; }
-    .admin-pin-list { display: grid; gap: 7px; }
-    .admin-pin-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.025); }
-    .admin-pin-main { min-width: 0; display: grid; gap: 4px; }
+    .admin-pin-list { display: grid; gap: 9px; }
+    .admin-pin-item { display: grid; gap: 9px; min-width: 0; padding: 11px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.025); }
+    .admin-pin-main { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
     .admin-pin-main strong { color: #e7f0f6; font-size: 10px; overflow-wrap: anywhere; }
     .admin-pin-main small { color: var(--muted); font-size: 9px; line-height: 1.45; }
+    .admin-user-fields { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(85px, .8fr) minmax(145px, 1.1fr) minmax(115px, .8fr); gap: 8px; min-width: 0; }
+    .admin-user-field { display: grid; gap: 5px; min-width: 0; }
+    .admin-user-field .admin-input { min-width: 0; }
+    .admin-user-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .admin-access-tab { border-color: rgba(120,213,194,.28) !important; color: #a9ecdd !important; }
+    [hidden] { display: none !important; }
     .admin-pin-state { display: inline-block; margin-right: 5px; padding: 3px 6px; border-radius: 99px; color: #b7eee2; background: rgba(53,185,157,.12); font-size: 8px; font-weight: 850; }
     .admin-pin-state.expired { color: #ffce90; background: rgba(241,198,109,.12); }
     .admin-pin-state.blocked { color: #ffaaaa; background: rgba(250,119,119,.12); }
@@ -613,7 +627,13 @@
       .auth-card { padding: 22px 17px 19px; border-radius: 18px; }
       .auth-card h1 { font-size: 20px; }
       .admin-card { padding: 15px; border-radius: 15px; }
-      .admin-pin-item { align-items: flex-start; }
+      .admin-pin-item { align-items: stretch; }
+      .admin-user-fields { grid-template-columns: minmax(0, 1fr) minmax(88px, .7fr); }
+      .admin-user-field.email-field, .admin-user-field.expiry-field { grid-column: 1 / -1; }
+      .admin-create-form { grid-template-columns: minmax(0, 1fr); }
+      .admin-wide { grid-column: 1; }
+      .admin-create-submit { width: 100%; }
+      .top-actions { flex-wrap: wrap; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -833,17 +853,19 @@
 
   <section class="auth-gate" id="authGate" aria-labelledby="authTitle">
     <div class="auth-card">
-      <button class="auth-logo-trigger" id="authLogoTrigger" type="button" aria-label="Teleprompter Natural">
+      <div class="auth-logo-trigger" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10h8M8 14h5M12 2v3M12 19v3"/><circle cx="17" cy="14" r="1" fill="currentColor" stroke="none"/></svg>
-      </button>
+      </div>
       <h1 id="authTitle">Teleprompter <span>Natural</span></h1>
-      <p class="auth-intro">Acesso por PIN temporário. Digite o código fornecido pelo administrador para liberar o aplicativo neste dispositivo.</p>
+      <p class="auth-intro">Informe seu e-mail e PIN para acessar o Teleprompter Natural.</p>
       <form class="auth-form" id="pinLoginForm">
-        <label for="pinInput">Seu PIN de acesso</label>
-        <input class="auth-pin-input" id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="••••" aria-label="PIN de quatro dígitos" required>
-        <button class="auth-submit" id="pinLoginBtn" type="submit">Validar PIN e entrar</button>
+        <label for="emailInput">E-mail</label>
+        <input class="auth-email-input" id="emailInput" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" required>
+        <label for="pinInput">PIN</label>
+        <input class="auth-pin-input" id="pinInput" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" autocomplete="current-password" placeholder="••••" aria-label="PIN de acesso" required>
+        <button class="auth-submit" id="pinLoginBtn" type="submit">Entrar</button>
       </form>
-      <p class="auth-message" id="authMessage" role="status" aria-live="polite">O período padrão de acesso é de 15 dias a partir da criação do PIN.</p>
+      <p class="auth-message" id="authMessage" role="status" aria-live="polite">Informe seu e-mail e PIN para continuar.</p>
       <div class="ios-install-hint" id="iosInstallHint" hidden>
         <strong>Instalar no iPhone ou iPad</strong>
         Para instalar, abra ou copie este endereço no <b>Safari</b>. Toque em <b>Compartilhar</b> (ícone do quadrado com seta para cima) e escolha <b>Adicionar à Tela de Início</b>.
@@ -857,22 +879,27 @@
   <div class="admin-overlay" id="adminOverlay" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
     <div class="admin-card">
       <div class="admin-head">
-        <div><h2 id="adminTitle">Administração de acessos</h2><p>Área restrita. As ações são registradas na planilha de controle.</p></div>
+        <div><h2 id="adminTitle">Administração de acessos</h2><p>Gerencie e-mails autorizados, PINs e vencimentos.</p></div>
         <button class="admin-close" id="adminCloseBtn" type="button" aria-label="Fechar administração">×</button>
       </div>
-      <div id="adminAuthPanel" class="admin-auth-area">
-        <label for="adminSecretInput">PIN administrativo (aba CONFIG)</label>
-        <input class="admin-secret-input" id="adminSecretInput" type="password" autocomplete="current-password" placeholder="Digite o PIN/chave do administrador">
-        <button class="auth-submit" id="adminAuthenticateBtn" type="button">Acessar administração</button>
-      </div>
-      <div id="adminDashboard" hidden>
+      <div id="adminDashboard">
+        <section class="admin-create-section" aria-labelledby="adminCreateHeading">
+          <h3 id="adminCreateHeading">Cadastrar novo acesso</h3>
+          <div class="admin-create-form">
+            <div class="admin-form-field admin-wide"><label for="adminCreateEmail">E-mail autorizado</label><input class="admin-input" id="adminCreateEmail" type="email" autocomplete="off" autocapitalize="none" placeholder="usuario@exemplo.com"></div>
+            <div class="admin-form-field"><label for="adminCreatePin">PIN de 4 dígitos</label><input class="admin-input" id="adminCreatePin" type="text" inputmode="numeric" maxlength="4" placeholder="Automático"></div>
+            <div class="admin-form-field"><label for="adminCreateDays">Prazo em dias</label><input class="admin-input" id="adminCreateDays" type="number" min="1" max="3650" placeholder="Padrão"></div>
+            <div class="admin-form-field admin-wide"><label for="adminCreateExpiry">Ou data de vencimento</label><input class="admin-input" id="adminCreateExpiry" type="date"></div>
+            <p class="admin-help admin-wide">Deixe o PIN vazio para gerar automaticamente. Informe dias ou uma data específica; a data tem prioridade. Se ambos ficarem vazios, será usado o prazo padrão.</p>
+            <button class="admin-btn admin-create-submit admin-wide" id="createUserBtn" type="button">Cadastrar acesso</button>
+          </div>
+        </section>
         <div class="admin-config">
-          <div class="admin-config-field"><label for="adminValidityDays">Prazo padrão dos novos PINs (dias)</label><input id="adminValidityDays" type="number" min="1" max="3650" value="15"></div>
-          <button class="admin-btn" id="saveDefaultDaysBtn" type="button">Salvar prazo</button>
-          <button class="admin-btn" id="generatePinBtn" type="button">+ Gerar novo PIN</button>
+          <div class="admin-config-field"><label for="adminValidityDays">Prazo padrão (dias)</label><input id="adminValidityDays" type="number" min="1" max="3650" value="15"></div>
+          <button class="admin-btn" id="saveDefaultDaysBtn" type="button">Salvar prazo padrão</button>
         </div>
-        <div class="admin-generated" id="adminGeneratedPin" hidden><small>Novo PIN — também fica salvo na coluna PIN da aba PINS e pode ser consultado ou editado na planilha.</small><strong id="adminGeneratedPinValue"></strong><button class="admin-btn" id="copyGeneratedPinBtn" type="button">Copiar PIN</button><small id="adminGeneratedPinExpiry"></small></div>
-        <div class="admin-actions"><h3>PINs cadastrados</h3><button class="admin-btn" id="refreshPinsBtn" type="button">Atualizar lista</button></div>
+        <div class="admin-generated" id="adminGeneratedPin" hidden><small>Novo acesso cadastrado</small><strong id="adminGeneratedPinValue"></strong><button class="admin-btn" id="copyGeneratedPinBtn" type="button">Copiar PIN</button><small id="adminGeneratedPinExpiry"></small></div>
+        <div class="admin-actions"><h3>Usuários cadastrados</h3><button class="admin-btn" id="refreshPinsBtn" type="button">Atualizar lista</button></div>
         <div class="admin-pin-list" id="adminPinList"></div>
       </div>
       <p class="admin-status" id="adminStatus" role="status" aria-live="polite"></p>
@@ -892,6 +919,7 @@
       </div>
       <div class="top-actions">
         <span class="save-state" title="O rascunho é salvo automaticamente neste navegador"><span class="save-dot"></span><span id="saveStatus">Salvo neste dispositivo</span></span>
+        <button class="ghost-btn admin-access-tab" id="adminAccessBtn" type="button" hidden>Administração</button>
         <button class="ghost-btn" id="logoutBtn" type="button" title="Encerrar sessão deste dispositivo">Sair</button>
         <button class="ghost-btn" id="fullscreenBtn" type="button" title="Alternar tela cheia (F)" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3"/></svg>
@@ -1134,20 +1162,18 @@
       };
 
       // Cole aqui a URL /exec do Web App publicado no Google Apps Script.
-      // O PIN e a chave administrativa são enviados somente no corpo HTTPS POST, nunca na URL.
+      // O e-mail e o PIN são enviados somente no corpo HTTPS POST, nunca na URL.
       const ACCESS_API_CONFIG = {
-        endpoint: 'https://script.google.com/macros/s/AKfycbwPUdEW9SA0sNm8Dttg8EGbJyqqNOonsJDJTUmkqHjktKpYnUjs-4I8Ec24_7NScE5BFg/exec',
+        endpoint: 'COLE_AQUI_A_URL_EXEC_DO_APPS_SCRIPT',
         timeoutMs: 15000,
         resultTimeoutMs: 15000
       };
       const AUTH_SESSION_KEY = 'teleprompterNatural.accessSession.v1';
       const DEVICE_ID_KEY = 'teleprompterNatural.deviceId.v1';
-      let adminSecretInMemory = '';
+      let isDeveloperSession = false;
       let adminGeneratedPinCurrent = '';
       let accessRevalidationBusy = false;
       let accessRevalidationTimer = 0;
-      let authLogoTapCount = 0;
-      let authLogoTapTimer = 0;
 
       const $ = (id) => document.getElementById(id);
       const editor = $('scriptEditor');
@@ -1324,8 +1350,15 @@
         element.classList.toggle('success', type === 'success');
       }
 
+      function setDeveloperAccess(enabled) {
+        isDeveloperSession = Boolean(enabled);
+        $('adminAccessBtn').hidden = !isDeveloperSession;
+        if (!isDeveloperSession) $('adminOverlay').classList.remove('show');
+      }
+
       function unlockTeleprompter(session) {
         if (session && session.sessionToken) safeWriteStorage(AUTH_SESSION_KEY, session.sessionToken);
+        setDeveloperAccess(Boolean(session && (session.isDeveloper || session.role === 'DEVELOPER')));
         $('authGate').classList.add('is-hidden');
         appShell.classList.remove('auth-locked');
         document.body.classList.remove('auth-active');
@@ -1337,6 +1370,7 @@
       function lockTeleprompter(message = '') {
         window.clearInterval(accessRevalidationTimer);
         accessRevalidationTimer = 0;
+        setDeveloperAccess(false);
         appShell.classList.add('auth-locked');
         $('authGate').classList.remove('is-hidden');
         document.body.classList.add('auth-active');
@@ -1362,23 +1396,23 @@
         $('authCurrentYear').textContent = String(new Date().getFullYear());
         const savedToken = safeReadStorage(AUTH_SESSION_KEY);
         if (!isAccessApiConfigured()) {
-          setAuthMessage('A configuração inicial ainda está pendente: o administrador precisa publicar a API do Apps Script e informar a URL /exec no index.html.', 'error');
+          setAuthMessage('A configuração inicial ainda está pendente. A API de acesso precisa ser publicada e conectada ao aplicativo.', 'error');
           return;
         }
         if (!savedToken) {
-          setAuthMessage('Digite o PIN de 4 dígitos fornecido pelo administrador. O prazo padrão é de 15 dias.');
+          setAuthMessage('Informe seu e-mail e PIN para continuar.');
           return;
         }
-        setAuthMessage('Revalidando sua sessão com o servidor…');
+        setAuthMessage('Validando sua sessão…');
         $('pinLoginBtn').disabled = true;
         try {
           const result = await callAccessApi('validateSession', { sessionToken: savedToken });
           if (result && result.ok && result.authenticated) {
-            unlockTeleprompter({ sessionToken: savedToken, expiresAt: result.expiresAt });
+            unlockTeleprompter({ sessionToken: savedToken, isDeveloper: Boolean(result.isDeveloper), role: result.role, email: result.email });
           } else {
-            safeWriteStorage(AUTH_SESSION_KEY, '');
             try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (error) { /* storage indisponível */ }
-            setAuthMessage((result && result.message) || 'Sua sessão não está mais válida. Digite um PIN ativo para entrar.', 'error');
+            setDeveloperAccess(false);
+            setAuthMessage((result && result.message) || 'Sua sessão não está mais válida. Confira seus dados e entre novamente.', 'error');
           }
         } catch (error) {
           setAuthMessage(`${error.message || 'Não foi possível revalidar a sessão.'} Conecte-se à internet para validar o acesso.`, 'error');
@@ -1389,17 +1423,25 @@
 
       async function submitPinLogin(event) {
         event.preventDefault();
+        const email = $('emailInput').value.trim().toLowerCase();
         const pin = $('pinInput').value.replace(/\D/g, '');
-        if (!/^\d{4}$/.test(pin)) {
-          setAuthMessage('O PIN deve conter exatamente 4 números.', 'error');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setAuthMessage('Informe um endereço de e-mail válido.', 'error');
+          $('emailInput').focus({ preventScroll: true });
+          return;
+        }
+        // A API decide a regra do perfil; o formulário aceita quatro ou seis dígitos
+        // sem exibir na interface qualquer distinção entre tipos de acesso.
+        if (!/^(?:\d{4}|\d{6})$/.test(pin)) {
+          setAuthMessage('Confira o e-mail e o PIN informado.', 'error');
           return;
         }
         $('pinLoginBtn').disabled = true;
-        setAuthMessage('Validando PIN e período de acesso…');
+        setAuthMessage('Validando seus dados…');
         try {
-          const result = await callAccessApi('login', { pin });
+          const result = await callAccessApi('login', { email, pin });
           if (!result || !result.ok || !result.authenticated || !result.sessionToken) {
-            setAuthMessage((result && result.message) || 'Não foi possível validar este PIN.', 'error');
+            setAuthMessage((result && result.message) || 'E-mail ou PIN inválido. Confira os dados e tente novamente.', 'error');
             return;
           }
           $('pinInput').value = '';
@@ -1415,16 +1457,18 @@
       async function revalidateActiveSession() {
         if (accessRevalidationBusy || appShell.classList.contains('auth-locked')) return;
         const token = safeReadStorage(AUTH_SESSION_KEY);
-        if (!token) { lockTeleprompter('A sessão local não foi encontrada. Digite novamente seu PIN.'); return; }
+        if (!token) { lockTeleprompter('Sua sessão não foi encontrada. Entre novamente com e-mail e PIN.'); return; }
         accessRevalidationBusy = true;
         try {
           const result = await callAccessApi('validateSession', { sessionToken: token });
           if (!result || !result.ok || !result.authenticated) {
             try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (error) { /* storage indisponível */ }
-            lockTeleprompter((result && result.message) || 'O acesso não está mais ativo. Solicite um novo PIN ao administrador.');
+            lockTeleprompter((result && result.message) || 'O acesso não está mais ativo. Fale com o administrador.');
+          } else {
+            setDeveloperAccess(Boolean(result.isDeveloper));
           }
         } catch (error) {
-          // Falha temporária de rede não encerra uma sessão que já foi validada; na próxima abertura será exigida a revalidação.
+          // Falha transitória de rede não encerra sessão já validada.
           console.warn('Revalidação periódica não concluída:', error);
         } finally {
           accessRevalidationBusy = false;
@@ -1439,26 +1483,22 @@
         const token = safeReadStorage(AUTH_SESSION_KEY);
         if (token && isAccessApiConfigured()) callAccessApi('logout', { sessionToken: token }).catch(() => undefined);
         try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (error) { /* storage indisponível */ }
-        lockTeleprompter('Sessão encerrada. Digite um PIN ativo para entrar novamente.');
-        $('pinInput').focus({ preventScroll: true });
+        lockTeleprompter('Sessão encerrada. Informe seu e-mail e PIN para entrar novamente.');
+        $('emailInput').focus({ preventScroll: true });
       }
 
       function openAdminPanel() {
+        if (!isDeveloperSession || appShell.classList.contains('auth-locked')) return;
         $('adminOverlay').classList.add('show');
-        $('adminAuthPanel').hidden = false;
-        $('adminDashboard').hidden = true;
-        $('adminSecretInput').value = '';
+        $('adminDashboard').hidden = false;
         $('adminStatus').textContent = '';
         $('adminStatus').classList.remove('error');
         $('adminGeneratedPin').hidden = true;
-        adminSecretInMemory = '';
-        window.setTimeout(() => $('adminSecretInput').focus({ preventScroll: true }), 80);
+        refreshAdminPins(true);
       }
 
       function closeAdminPanel() {
         $('adminOverlay').classList.remove('show');
-        adminSecretInMemory = '';
-        $('adminSecretInput').value = '';
       }
 
       function setAdminStatus(message, isError = false) {
@@ -1466,25 +1506,8 @@
         $('adminStatus').classList.toggle('error', isError);
       }
 
-      async function authenticateAdmin() {
-        const secret = $('adminSecretInput').value;
-        if (!secret) { setAdminStatus('Informe a chave administrativa.', true); return; }
-        $('adminAuthenticateBtn').disabled = true;
-        setAdminStatus('Validando credencial administrativa…');
-        try {
-          const result = await callAccessApi('adminGetData', { adminSecret: secret });
-          if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Credencial não autorizada.', true); return; }
-          adminSecretInMemory = secret;
-          $('adminAuthPanel').hidden = true;
-          $('adminDashboard').hidden = false;
-          $('adminValidityDays').value = String(result.defaultValidityDays || 15);
-          renderAdminPinList(result.pins || []);
-          setAdminStatus('Administração autenticada.');
-        } catch (error) {
-          setAdminStatus(error.message || 'Não foi possível acessar a administração.', true);
-        } finally {
-          $('adminAuthenticateBtn').disabled = false;
-        }
+      function currentAdminSessionToken() {
+        return isDeveloperSession ? safeReadStorage(AUTH_SESSION_KEY) : '';
       }
 
       function formatAdminDate(value) {
@@ -1493,54 +1516,114 @@
         return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
       }
 
-      function renderAdminPinList(pins) {
+      function toDateInput(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function createAdminField(labelText, value, type, className, attributes = {}) {
+        const wrap = document.createElement('label');
+        wrap.className = `admin-user-field ${className || ''}`.trim();
+        const label = document.createElement('span');
+        label.textContent = labelText;
+        const input = document.createElement('input');
+        input.className = 'admin-input';
+        input.type = type;
+        input.value = value || '';
+        Object.entries(attributes).forEach(([key, val]) => input.setAttribute(key, String(val)));
+        wrap.append(label, input);
+        return { wrap, input };
+      }
+
+      function renderAdminPinList(users) {
         const list = $('adminPinList');
         list.replaceChildren();
-        if (!pins.length) {
+        if (!users.length) {
           const empty = document.createElement('p');
           empty.className = 'admin-status';
-          empty.textContent = 'Nenhum PIN cadastrado. Use “Gerar novo PIN” para criar o primeiro acesso.';
+          empty.textContent = 'Nenhum usuário cadastrado. Utilize o formulário acima para criar o primeiro acesso.';
           list.appendChild(empty);
           return;
         }
-        pins.forEach((pin) => {
+
+        users.forEach((user) => {
           const item = document.createElement('div');
           item.className = 'admin-pin-item';
+
           const main = document.createElement('div');
           main.className = 'admin-pin-main';
-          const title = document.createElement('strong');
-          title.textContent = `PIN ${pin.pin || '—'} · ${Number(pin.accessCount || 0)} acesso(s)`;
-          const details = document.createElement('small');
-          details.textContent = `Criado: ${formatAdminDate(pin.createdAt)} · Expira: ${formatAdminDate(pin.expiresAt)} · Último acesso: ${formatAdminDate(pin.lastAccessAt)}`;
           const badge = document.createElement('span');
-          badge.className = `admin-pin-state${pin.status === 'EXPIRADO' ? ' expired' : pin.status === 'BLOQUEADO' ? ' blocked' : ''}`;
-          badge.textContent = pin.status || '—';
-          main.append(badge, title, details);
-          item.appendChild(main);
-          if (pin.status !== 'EXPIRADO') {
-            const action = document.createElement('button');
-            action.className = 'admin-btn';
-            action.type = 'button';
-            action.textContent = pin.status === 'BLOQUEADO' ? 'Reativar' : 'Bloquear';
-            action.addEventListener('click', () => changePinStatus(pin.pinId, pin.status === 'BLOQUEADO' ? 'ATIVO' : 'BLOQUEADO'));
-            item.appendChild(action);
-          }
+          badge.className = `admin-pin-state${user.status === 'EXPIRADO' ? ' expired' : user.status === 'BLOQUEADO' ? ' blocked' : ''}`;
+          badge.textContent = user.status || '—';
+          const heading = document.createElement('strong');
+          heading.textContent = `${user.email || 'E-mail pendente'} · PIN ${user.pin || '—'}`;
+          const summary = document.createElement('small');
+          summary.textContent = `Criado: ${formatAdminDate(user.createdAt)} · Último acesso: ${formatAdminDate(user.lastAccessAt)} · Total: ${Number(user.accessCount || 0)} acesso(s)`;
+          main.append(badge, heading, summary);
+
+          const fields = document.createElement('div');
+          fields.className = 'admin-user-fields';
+          const emailField = createAdminField('E-mail autorizado', user.email, 'email', 'email-field', { autocomplete: 'off', autocapitalize: 'none' });
+          const pinField = createAdminField('PIN · 4 dígitos', user.pin, 'text', 'pin-field', { inputmode: 'numeric', maxlength: '4', pattern: '[0-9]{4}' });
+          const expiryField = createAdminField('Vencimento', toDateInput(user.expiresAt), 'date', 'expiry-field');
+          fields.append(emailField.wrap, pinField.wrap, expiryField.wrap);
+
+          const statusWrap = document.createElement('label');
+          statusWrap.className = 'admin-user-field status-field';
+          const statusLabel = document.createElement('span');
+          statusLabel.textContent = 'Situação';
+          const statusSelect = document.createElement('select');
+          statusSelect.className = 'admin-input';
+          [['ATIVO', 'Ativo'], ['BLOQUEADO', 'Bloqueado']].forEach(([value, label]) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            statusSelect.appendChild(option);
+          });
+          statusSelect.value = user.status === 'BLOQUEADO' ? 'BLOQUEADO' : 'ATIVO';
+          statusWrap.append(statusLabel, statusSelect);
+          fields.appendChild(statusWrap);
+          fields.querySelectorAll('input').forEach((input) => {
+            if (input.type === 'text') input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); });
+            if (input.type === 'email') input.addEventListener('change', () => { input.value = input.value.trim().toLowerCase(); });
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'admin-user-actions';
+          const save = document.createElement('button');
+          save.type = 'button';
+          save.className = 'admin-btn';
+          save.textContent = 'Salvar alterações';
+          save.addEventListener('click', () => saveAdminUser(user.pinId, {
+            email: emailField.input.value.trim().toLowerCase(),
+            pin: pinField.input.value.replace(/\D/g, ''),
+            expiresAt: expiryField.input.value,
+            status: statusSelect.value
+          }, save));
+          actions.appendChild(save);
+
+          item.append(main, fields, actions);
           list.appendChild(item);
         });
       }
 
       async function refreshAdminPins(silent = false) {
-        if (!adminSecretInMemory) return;
-        if (!silent) setAdminStatus('Atualizando PINs…');
+        const sessionToken = currentAdminSessionToken();
+        if (!sessionToken) return;
+        if (!silent) setAdminStatus('Atualizando cadastros…');
         try {
-          const result = await callAccessApi('adminGetData', { adminSecret: adminSecretInMemory });
+          const result = await callAccessApi('adminGetData', { sessionToken });
           if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Não foi possível atualizar a lista.', true); return; }
           $('adminValidityDays').value = String(result.defaultValidityDays || 15);
-          renderAdminPinList(result.pins || []);
+          $('adminCreateDays').placeholder = `Padrão: ${result.defaultValidityDays || 15}`;
+          renderAdminPinList(result.users || []);
           if (!silent) setAdminStatus('Lista atualizada.');
-        } catch (error) {
-          setAdminStatus(error.message || 'Falha ao atualizar a lista.', true);
-        }
+        } catch (error) { setAdminStatus(error.message || 'Falha ao atualizar a lista.', true); }
       }
 
       async function saveAdminValidity() {
@@ -1548,38 +1631,60 @@
         if (!Number.isInteger(days) || days < 1 || days > 3650) { setAdminStatus('Informe um prazo entre 1 e 3650 dias.', true); return; }
         $('saveDefaultDaysBtn').disabled = true;
         try {
-          const result = await callAccessApi('adminSetDefaultDays', { adminSecret: adminSecretInMemory, days });
+          const result = await callAccessApi('adminSetDefaultDays', { sessionToken: currentAdminSessionToken(), days });
           if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Não foi possível salvar o prazo.', true); return; }
+          $('adminCreateDays').placeholder = `Padrão: ${days}`;
           setAdminStatus(`Prazo padrão atualizado para ${days} dias.`);
         } catch (error) { setAdminStatus(error.message || 'Falha ao salvar o prazo.', true); }
         finally { $('saveDefaultDaysBtn').disabled = false; }
       }
 
-      async function createAdminPin() {
-        const daysValue = Number($('adminValidityDays').value || 0);
-        $('generatePinBtn').disabled = true;
-        setAdminStatus('Gerando PIN e registrando na planilha…');
+      async function createAdminUser() {
+        const email = $('adminCreateEmail').value.trim().toLowerCase();
+        const pin = $('adminCreatePin').value.replace(/\D/g, '').slice(0, 4);
+        const daysText = $('adminCreateDays').value.trim();
+        const expiresAt = $('adminCreateExpiry').value;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAdminStatus('Informe um e-mail válido.', true); return; }
+        if (pin && !/^\d{4}$/.test(pin)) { setAdminStatus('O PIN manual deve conter exatamente 4 dígitos.', true); return; }
+        if (!expiresAt && daysText && (!Number.isInteger(Number(daysText)) || Number(daysText) < 1 || Number(daysText) > 3650)) {
+          setAdminStatus('Informe um prazo entre 1 e 3650 dias ou escolha uma data de vencimento.', true); return;
+        }
+        $('createUserBtn').disabled = true;
+        setAdminStatus('Cadastrando acesso…');
         try {
-          const result = await callAccessApi('adminCreatePin', { adminSecret: adminSecretInMemory, days: daysValue || null });
-          if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Não foi possível gerar o PIN.', true); return; }
+          const result = await callAccessApi('adminCreateUser', {
+            sessionToken: currentAdminSessionToken(), email, pin,
+            days: daysText ? Number(daysText) : null,
+            expiresAt: expiresAt || ''
+          });
+          if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Não foi possível cadastrar o usuário.', true); return; }
           adminGeneratedPinCurrent = result.pin;
           $('adminGeneratedPinValue').textContent = result.pin;
-          $('adminGeneratedPinExpiry').textContent = `Válido até ${formatAdminDate(result.expiresAt)} · validade de ${result.validityDays} dia(s).`;
+          $('adminGeneratedPinExpiry').textContent = `${result.email} · válido até ${formatAdminDate(result.expiresAt)}`;
           $('adminGeneratedPin').hidden = false;
-          setAdminStatus('PIN criado. Copie e entregue ao usuário; ele só é exibido agora.');
+          $('adminCreateEmail').value = '';
+          $('adminCreatePin').value = '';
+          $('adminCreateDays').value = '';
+          $('adminCreateExpiry').value = '';
+          setAdminStatus('Acesso cadastrado. Copie o PIN e envie ao usuário.');
           await refreshAdminPins(true);
-        } catch (error) { setAdminStatus(error.message || 'Falha ao gerar PIN.', true); }
-        finally { $('generatePinBtn').disabled = false; }
+        } catch (error) { setAdminStatus(error.message || 'Falha ao cadastrar acesso.', true); }
+        finally { $('createUserBtn').disabled = false; }
       }
 
-      async function changePinStatus(pinId, status) {
-        if (!pinId || !adminSecretInMemory) return;
+      async function saveAdminUser(pinId, fields, button) {
+        if (!currentAdminSessionToken()) return;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) { setAdminStatus('Informe um e-mail válido.', true); return; }
+        if (!/^\d{4}$/.test(fields.pin)) { setAdminStatus('O PIN deve conter exatamente 4 dígitos.', true); return; }
+        if (!fields.expiresAt) { setAdminStatus('Informe a data de vencimento.', true); return; }
+        if (button) button.disabled = true;
         try {
-          const result = await callAccessApi('adminSetPinStatus', { adminSecret: adminSecretInMemory, pinId, status });
-          if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Não foi possível alterar o status.', true); return; }
-          setAdminStatus(`Status atualizado para ${status}.`);
+          const result = await callAccessApi('adminUpdateUser', { sessionToken: currentAdminSessionToken(), pinId, ...fields });
+          if (!result || !result.ok) { setAdminStatus((result && result.message) || 'Não foi possível salvar as alterações.', true); return; }
+          setAdminStatus(`Cadastro de ${result.email} atualizado.`);
           await refreshAdminPins(true);
-        } catch (error) { setAdminStatus(error.message || 'Falha ao alterar status.', true); }
+        } catch (error) { setAdminStatus(error.message || 'Falha ao atualizar cadastro.', true); }
+        finally { if (button) button.disabled = false; }
       }
 
       async function copyTextToClipboard(text) {
@@ -2439,7 +2544,7 @@
             recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
             recorder.onerror = (event) => reject(event.error || new Error('Falha ao recodificar o trecho.'));
             recorder.onstop = () => {
-              const chunkType = chunks.find((chunk) => chunk && chunk.type)?.type || '';
+              const chunkType = chunks.find((chunk) => chunk.type)?.type || '';
               const chosenType = recorder.mimeType || chunkType || 'video/webm';
               const normalizedType = /mp4/i.test(chosenType) ? 'video/mp4' : /webm/i.test(chosenType) ? 'video/webm' : chosenType;
               const result = new Blob(chunks, { type: normalizedType });
@@ -2838,23 +2943,25 @@
       $('recordSpeedUp').addEventListener('click', () => adjustRecordingSpeed(2));
       $('skipCountdownBtn').addEventListener('click', skipRecordingCountdown);
       $('fullscreenBtn').addEventListener('click', openFullscreen);
+      $('emailInput').addEventListener('change', () => {
+        $('emailInput').value = $('emailInput').value.trim().toLowerCase();
+      });
       $('pinInput').addEventListener('input', () => {
-        $('pinInput').value = $('pinInput').value.replace(/\D/g, '').slice(0, 4);
+        $('pinInput').value = $('pinInput').value.replace(/\D/g, '').slice(0, 6);
       });
       $('pinLoginForm').addEventListener('submit', submitPinLogin);
       $('logoutBtn').addEventListener('click', logoutAccess);
-      $('authLogoTrigger').addEventListener('click', () => {
-        authLogoTapCount += 1;
-        window.clearTimeout(authLogoTapTimer);
-        authLogoTapTimer = window.setTimeout(() => { authLogoTapCount = 0; }, 2400);
-        if (authLogoTapCount >= 6) { authLogoTapCount = 0; openAdminPanel(); }
-      });
+      $('adminAccessBtn').addEventListener('click', openAdminPanel);
       $('adminCloseBtn').addEventListener('click', closeAdminPanel);
       $('adminOverlay').addEventListener('click', (event) => { if (event.target === $('adminOverlay')) closeAdminPanel(); });
-      $('adminAuthenticateBtn').addEventListener('click', authenticateAdmin);
-      $('adminSecretInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') authenticateAdmin(); });
       $('saveDefaultDaysBtn').addEventListener('click', saveAdminValidity);
-      $('generatePinBtn').addEventListener('click', createAdminPin);
+      $('createUserBtn').addEventListener('click', createAdminUser);
+      $('adminCreateEmail').addEventListener('change', () => {
+        $('adminCreateEmail').value = $('adminCreateEmail').value.trim().toLowerCase();
+      });
+      $('adminCreatePin').addEventListener('input', () => {
+        $('adminCreatePin').value = $('adminCreatePin').value.replace(/\D/g, '').slice(0, 4);
+      });
       $('refreshPinsBtn').addEventListener('click', () => refreshAdminPins(false));
       $('copyGeneratedPinBtn').addEventListener('click', async () => {
         const copied = await copyTextToClipboard(adminGeneratedPinCurrent);
@@ -2869,11 +2976,6 @@
         window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch((error) => console.warn('PWA: não foi possível registrar o Service Worker:', error)));
       }
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !appShell.classList.contains('auth-locked')) revalidateActiveSession(); });
-      document.addEventListener('keydown', (event) => {
-        if (event.ctrlKey && event.altKey && event.shiftKey && event.key.toLowerCase() === 'a') {
-          event.preventDefault(); openAdminPanel();
-        }
-      });
       document.addEventListener('fullscreenchange', updateFullscreenButton);
       document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
       document.addEventListener('fullscreenchange', () => {
