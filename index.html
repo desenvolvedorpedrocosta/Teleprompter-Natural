@@ -489,6 +489,7 @@
       .capture-action-group { gap: 4px; }
       .capture-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
       .capture-buttons .secondary-btn { width: 100%; padding-inline: 6px; font-size: 10px; line-height: 1.2; }
+      .capture-buttons #reviewLastBtn { grid-column: 1 / -1; }
       .utility-actions { justify-content: flex-end; gap: 6px; }
       .timer-box { width: 100%; justify-content: space-between; }
       .adjustments { gap: 7px 8px; }
@@ -739,11 +740,11 @@
     body.recording-mode .camera-status { top: max(12px, env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); right: auto; }
     body.recording-mode .prompter-viewport { inset: 0; }
     body.recording-mode .script-content {
-      width: min(90%, 980px); max-width: 980px;
+      width: min(var(--column-width, 72%), 980px); max-width: 980px;
       font-size: clamp(30px, var(--font-size, 38px), 54px);
       line-height: 1.42; text-shadow: 0 2px 18px rgba(0,0,0,.92);
     }
-    body.recording-mode .reading-guide { width: min(90%, 980px); opacity: .42; }
+    body.recording-mode .reading-guide { width: min(var(--column-width, 72%), 980px); opacity: .42; }
     body.recording-mode .control-deck {
       position: static; width: 0; height: 0; min-width: 0; margin: 0; padding: 0;
       overflow: visible; border: 0; background: transparent; box-shadow: none;
@@ -784,12 +785,21 @@
     .recording-hud-info { display: grid; gap: 3px; min-width: 78px; }
     .recording-hud-info span { color: #a9e9dc; font-size: 9px; font-weight: 900; letter-spacing: .15em; }
     .recording-hud-info strong { color: #fff; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
-    .recording-hud-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; min-width: 0; }
+    .recording-hud-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
     .recording-speed-control { display: flex; align-items: center; gap: 6px; padding: 4px 7px; border: 1px solid rgba(255,255,255,.11); border-radius: 10px; color: #cbd8e2; background: rgba(255,255,255,.045); }
     .recording-speed-control > span { font-size: 9px; color: #9eafbf; }
     .recording-speed-control output { min-width: 48px; color: var(--accent); font-size: 10px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
     .recording-speed-control .step-btn { width: 27px; height: 27px; }
+    .recording-width-control {
+      display: flex; align-items: center; gap: 7px; min-width: 0;
+      padding: 4px 8px; border: 1px solid rgba(255,255,255,.11); border-radius: 10px;
+      color: #cbd8e2; background: rgba(255,255,255,.045);
+    }
+    .recording-width-control > label { color: #9eafbf; font-size: 9px; white-space: nowrap; }
+    .recording-width-control input[type="range"] { width: clamp(68px, 17vw, 112px); min-width: 58px; margin: 0; accent-color: var(--accent); }
+    .recording-width-control output { min-width: 35px; color: var(--accent); font-size: 10px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
     .recording-pause-btn { min-height: 36px; padding: 0 11px; white-space: nowrap; }
+    #reviewLastBtn[hidden] { display: none !important; }
     .recording-pause-btn:disabled { opacity: .55; cursor: default; }
     .recording-countdown {
       position: absolute; z-index: 10015; inset: 0; display: flex; flex-direction: column;
@@ -1010,6 +1020,11 @@
                 <output id="recordSpeedValue">28 px/s</output>
                 <button class="step-btn" id="recordSpeedUp" type="button" aria-label="Aumentar velocidade durante a gravação">+</button>
               </div>
+              <div class="recording-width-control">
+                <label for="recordWidthRange">Largura</label>
+                <input type="range" id="recordWidthRange" min="42" max="94" step="1" value="72" aria-label="Largura do texto durante a gravação">
+                <output id="recordWidthValue">72%</output>
+              </div>
               <button class="secondary-btn recording-pause-btn" id="recordPauseBtn" type="button" disabled>
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg> Pausar gravação
               </button>
@@ -1042,6 +1057,10 @@
                   <button class="secondary-btn" id="recordBtn" type="button" title="Iniciar gravação de vídeo pela câmera e microfone">
                     <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg>
                     Gravar vídeo
+                  </button>
+                  <button class="secondary-btn" id="reviewLastBtn" type="button" title="Reabrir a última gravação desta sessão" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+                    Rever última gravação
                   </button>
                 </div>
                 <div class="action-caption" id="cameraNote">Ativar câmera mostra a prévia. A gravação só começa ao tocar em Gravar vídeo.</div>
@@ -1209,6 +1228,10 @@
       let toastTimer = 0;
       let mediaStream = null;
       let mediaRecorder = null;
+      let recordingStream = null;
+      let recordingFrameMonitorInterval = 0;
+      let recordingFrameCallbackId = 0;
+      let recordingFrameLastAt = 0;
       let recordedChunks = [];
       let lastRecordingBlob = null;
       let finalTrimmedBlob = null;
@@ -1220,6 +1243,12 @@
       let trimEndSeconds = 0;
       let isExportingVideo = false;
       let recordingStartedAt = 0;
+      let lastRecordingDurationSeconds = 0;
+      let lastRecordingFormatDiagnostic = '';
+      let lastRecordingDurationDiagnostic = '';
+      let preparedReviewedArtifact = null;
+      let preparedReviewedSourceBlob = null;
+      let preparedReviewedRangeKey = '';
       let isRecording = false;
       let isRecordingPaused = false;
       let recordingModeActive = false;
@@ -1961,6 +1990,8 @@
         $('fontValue').textContent = `${font} px`;
         $('widthValue').textContent = `${width}%`;
         $('positionValue').textContent = `${position}%`;
+        if ($('recordWidthRange')) $('recordWidthRange').value = String(width);
+        if ($('recordWidthValue')) $('recordWidthValue').textContent = `${width}%`;
         scriptContent.style.setProperty('--font-size', `${font}px`);
         scriptContent.style.setProperty('--read-highlight', $('highlightColor').value);
         stage.classList.toggle('is-mirrored', $('mirrorToggle').checked);
@@ -2143,13 +2174,177 @@
         }
       }
 
+      function normalizeVideoMimeType(mimeType) {
+        return String(mimeType || '').split(';')[0].trim().toLowerCase();
+      }
+
+      function getVideoExtension(blob) {
+        const mimeType = normalizeVideoMimeType(blob && blob.type);
+        if (mimeType === 'video/mp4') return 'mp4';
+        if (mimeType === 'video/webm') return 'webm';
+        if (mimeType === 'video/quicktime') return 'mov';
+        return '';
+      }
+
       function getVideoFilename(blob = finalTrimmedBlob || lastRecordingBlob) {
-        const extension = blob && /mp4/i.test(blob.type) ? 'mp4' : 'webm';
-        const base = finalVideoName ? finalVideoName.replace(/\.(?:mp4|webm)$/i, '') : 'teleprompter-natural';
+        const extension = getVideoExtension(blob) || 'video';
+        const base = finalVideoName
+          ? finalVideoName.replace(/\.(?:mp4|webm|mov|video)$/i, '')
+          : 'teleprompter-natural';
         return `${base}.${extension}`;
       }
 
+      function assembleRecordedVideoBlob(chunks, recorder) {
+        const validChunks = (chunks || []).filter((chunk) => chunk && chunk.size > 0);
+        const chunkMimeTypes = [...new Set(validChunks
+          .map((chunk) => normalizeVideoMimeType(chunk.type))
+          .filter(Boolean))];
+        const recorderMime = String(recorder && recorder.mimeType || '').trim();
+        const recorderBaseMime = normalizeVideoMimeType(recorderMime);
+        const chunkBaseMime = chunkMimeTypes[0] || '';
+        let selectedMime = '';
+        lastRecordingFormatDiagnostic = '';
+
+        // O tipo dos dados efetivamente recebidos tem prioridade. O MIME declarado
+        // pelo gravador só é usado quando os chunks não informam o próprio tipo.
+        if (chunkMimeTypes.length > 1) {
+          lastRecordingFormatDiagnostic = 'O navegador entregou partes com tipos de mídia diferentes. O arquivo pode não ser interpretado corretamente.';
+        }
+        if (chunkBaseMime && recorderBaseMime && chunkBaseMime !== recorderBaseMime) {
+          lastRecordingFormatDiagnostic = 'O formato declarado pelo gravador divergiu do formato dos dados recebidos. O arquivo foi mantido com o tipo indicado pelos dados.';
+        }
+        if (chunkBaseMime) {
+          selectedMime = validChunks.find((chunk) => normalizeVideoMimeType(chunk.type) === chunkBaseMime)?.type || chunkBaseMime;
+        } else if (recorderMime) {
+          selectedMime = recorderMime;
+        }
+
+        return new Blob(validChunks, selectedMime ? { type: selectedMime } : undefined);
+      }
+
+      async function detectVideoContainerFromBytes(blob) {
+        if (!blob || !blob.size || typeof blob.slice !== 'function') return '';
+        try {
+          const bytes = new Uint8Array(await blob.slice(0, 96).arrayBuffer());
+          if (bytes.length >= 4 && bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3) {
+            return 'webm';
+          }
+          const header = String.fromCharCode(...bytes);
+          const ftypIndex = header.indexOf('ftyp');
+          if (ftypIndex >= 0) {
+            const majorBrand = header.slice(ftypIndex + 4, ftypIndex + 8);
+            return majorBrand === 'qt  ' ? 'mov' : 'mp4';
+          }
+        } catch (error) {
+          console.warn('Não foi possível inspecionar o cabeçalho do vídeo:', error);
+        }
+        return '';
+      }
+
+      async function correctBlobMimeFromContainer(blob) {
+        const detectedContainer = await detectVideoContainerFromBytes(blob);
+        if (!detectedContainer) return blob;
+        const declaredExtension = getVideoExtension(blob);
+        if (declaredExtension === detectedContainer) return blob;
+        const mimeType = detectedContainer === 'webm'
+          ? 'video/webm'
+          : detectedContainer === 'mov'
+            ? 'video/quicktime'
+            : 'video/mp4';
+        lastRecordingFormatDiagnostic = `O cabeçalho binário do arquivo identificou ${detectedContainer.toUpperCase()}, diferente do tipo MIME declarado. O arquivo foi corrigido apenas no tipo/extensão, sem conversão dos dados.`;
+        return new Blob([blob], { type: mimeType });
+      }
+
+      function getVideoFormatNotice(blob) {
+        const extension = getVideoExtension(blob);
+        if (extension === 'mp4') {
+          return 'Formato detectado: MP4 nativo informado pelo navegador.';
+        }
+        if (extension === 'webm') {
+          return 'Este aparelho gravou em WebM, não em MP4. O arquivo será salvo como .webm; alguns aplicativos móveis podem não aceitar esse formato ou interpretar sua duração de modo diferente. O Teleprompter Natural não renomeia WebM como MP4 nem faz conversão artificial.';
+        }
+        if (extension === 'mov') {
+          return 'Formato detectado: QuickTime (.mov), conforme informado pelo navegador.';
+        }
+        return 'O navegador não informou um formato de vídeo reconhecido. Não será criada uma extensão MP4/WebM por suposição.';
+      }
+
+      function getRecordingReviewDiagnostic(blob, mediaDuration) {
+        const messages = [];
+        const durationMessages = [];
+        if (lastRecordingFormatDiagnostic) messages.push(lastRecordingFormatDiagnostic);
+        const expected = Number(lastRecordingDurationSeconds) || 0;
+        const measured = Number(mediaDuration) || 0;
+        if (expected > 0 && measured > 0) {
+          const difference = Math.abs(expected - measured);
+          if (difference > Math.max(2.5, expected * 0.06)) {
+            durationMessages.push(`ATENÇÃO: o arquivo informa ${formatVideoTime(measured)}, mas o relógio da gravação registrou ${formatVideoTime(expected)}. Há divergência nos metadados/duração do arquivo; o aplicativo não consegue corrigir ou converter esse contêiner com segurança.`);
+          }
+        } else if (expected > 0 && !(measured > 0)) {
+          durationMessages.push(`O navegador não conseguiu confirmar a duração no arquivo. O tempo ativo registrado foi ${formatVideoTime(expected)}; confira a reprodução completa antes de enviar.`);
+        }
+        lastRecordingDurationDiagnostic = durationMessages.join(' ');
+        messages.push(...durationMessages);
+        messages.push(getVideoFormatNotice(blob));
+        return messages.join(' ');
+      }
+
+      function createRecordingCaptureStream(sourceStream) {
+        // A mesma faixa ativa da prévia é entregue diretamente ao MediaRecorder.
+        // Evita uma segunda faixa clonada, que pode perder configurações ou variar
+        // de comportamento em algumas versões do Safari/iOS.
+        if (!sourceStream || !sourceStream.getVideoTracks || !sourceStream.getVideoTracks().length) {
+          throw new Error('A câmera não disponibilizou uma faixa de vídeo para a gravação.');
+        }
+        return sourceStream;
+      }
+
+      function stopRecordingFrameMonitor() {
+        if (recordingFrameMonitorInterval) window.clearInterval(recordingFrameMonitorInterval);
+        recordingFrameMonitorInterval = 0;
+        if (recordingFrameCallbackId && typeof cameraVideo.cancelVideoFrameCallback === 'function') {
+          try { cameraVideo.cancelVideoFrameCallback(recordingFrameCallbackId); } catch (_) {}
+        }
+        recordingFrameCallbackId = 0;
+        recordingFrameLastAt = 0;
+      }
+
+      function startRecordingFrameMonitor(recorder) {
+        stopRecordingFrameMonitor();
+        if (typeof cameraVideo.requestVideoFrameCallback !== 'function') return;
+
+        recordingFrameLastAt = Date.now();
+        const onVideoFrame = () => {
+          recordingFrameLastAt = Date.now();
+          if (isRecording && cameraVideo.requestVideoFrameCallback) {
+            recordingFrameCallbackId = cameraVideo.requestVideoFrameCallback(onVideoFrame);
+          }
+        };
+        recordingFrameCallbackId = cameraVideo.requestVideoFrameCallback(onVideoFrame);
+        recordingFrameMonitorInterval = window.setInterval(() => {
+          if (!isRecording || !recorder || recorder.state === 'inactive') return;
+          if (isRecordingPaused) {
+            recordingFrameLastAt = Date.now();
+            return;
+          }
+          if (recordingFrameLastAt && Date.now() - recordingFrameLastAt > 3500) {
+            stopRecordingAfterVideoInterruption(
+              recorder,
+              'A prévia deixou de receber novos quadros da câmera por mais de 3,5 segundos. A gravação foi finalizada para evitar um vídeo com imagem congelada e áudio prolongado.'
+            );
+          }
+        }, 1000);
+      }
+
+      function releaseRecordingCaptureStream() {
+        stopRecordingFrameMonitor();
+        // Não encerra a faixa original aqui: ela continua pertencendo à prévia.
+        // stopCameraStream() a encerra depois que o evento stop do gravador chega.
+        recordingStream = null;
+      }
+
       function stopCameraStream() {
+        releaseRecordingCaptureStream();
         if (mediaStream) {
           mediaStream.getTracks().forEach((track) => track.stop());
           mediaStream = null;
@@ -2184,7 +2379,7 @@
             width: { ideal: width },
             height: { ideal: height },
             frameRate: { ideal: 30, max: 30 },
-            // Não fixa proporção nem amplia a imagem; quando suportado, evita crop-and-scale.
+            // Não fixa proporção nem amplia a imagem; preserva o enquadramento original do aparelho.
             resizeMode: { ideal: 'none' }
           }
         };
@@ -2227,6 +2422,8 @@
         $('recordingStateLabel').textContent = 'PREPARANDO';
         $('recordingClock').textContent = '00:00';
         $('recordSpeedValue').textContent = `${$('speedRange').value} px/s`;
+        $('recordWidthRange').value = $('widthRange').value;
+        $('recordWidthValue').textContent = `${$('widthRange').value}%`;
         $('stopBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg> CANCELAR';
         $('stopBtn').setAttribute('aria-label', 'Cancelar preparação da gravação');
         updateReadPosition();
@@ -2303,6 +2500,13 @@
       }
 
       function stopRecordingClock() {
+        if (recordingClockStartedAt) {
+          const endTime = isRecordingPaused && recordingClockPauseStartedAt
+            ? recordingClockPauseStartedAt
+            : Date.now();
+          const elapsed = Math.max(0, endTime - recordingClockStartedAt - recordingClockPausedTotalMs);
+          lastRecordingDurationSeconds = elapsed / 1000;
+        }
         updateRecordingClock();
         window.clearInterval(recordingClockInterval);
         recordingClockInterval = 0;
@@ -2348,6 +2552,20 @@
         persistSettings();
       }
 
+      function stopRecordingAfterVideoInterruption(recorder, message) {
+        if (!isRecording) return;
+        pauseReading();
+        pendingStopModal = true;
+        showToast(message, 6500);
+        if (recorder && recorder.state !== 'inactive') {
+          try { recorder.stop(); }
+          catch (error) {
+            // Se o gravador já estiver encerrando, o evento stop ainda pode estar na fila.
+            console.warn('O navegador já estava finalizando a gravação após a interrupção da câmera:', error);
+          }
+        }
+      }
+
       async function startRecording() {
         if (isRecording || countdownActive) return;
         if (!window.MediaRecorder) {
@@ -2367,33 +2585,52 @@
         if (isRecording || !mediaStream) return;
         try {
           const options = { videoBitsPerSecond: $('qualitySelect').value === '1080' ? 4500000 : 2500000, audioBitsPerSecond: 128000 };
-          mediaRecorder = createMediaRecorder(mediaStream, options);
+          const previousRecordingDurationSeconds = lastRecordingDurationSeconds;
+          recordingStream = createRecordingCaptureStream(mediaStream);
+          if (!recordingStream) throw new Error('Não foi possível preparar as faixas de câmera e microfone para a gravação.');
+          // Sinaliza ao navegador que esta captura prioriza cenas com movimento.
+          recordingStream.getVideoTracks().forEach((track) => {
+            try { track.contentHint = 'motion'; } catch (_) {}
+          });
+          mediaRecorder = createMediaRecorder(recordingStream, options);
           recordedChunks = [];
-          lastRecordingBlob = null;
-          finalTrimmedBlob = null;
-          finalTrimmedRangeKey = '';
-          recordingHadAudioTrack = Boolean(mediaStream.getAudioTracks && mediaStream.getAudioTracks().length);
-          finalVideoName = '';
-          mediaRecorder.ondataavailable = (event) => {
+          const recordingVideoTracks = recordingStream.getVideoTracks ? recordingStream.getVideoTracks() : [];
+          if (!recordingVideoTracks.length) throw new Error('A câmera não disponibilizou uma faixa de vídeo para a gravação.');
+          const recordingAudioAvailable = Boolean(recordingStream.getAudioTracks && recordingStream.getAudioTracks().length);
+          const recordingRecorder = mediaRecorder;
+          const recordingVideoTrack = recordingVideoTracks[0];
+          recordingVideoTrack.addEventListener('mute', () => {
+            if (!isRecording || isRecordingPaused) return;
+            // A faixa muted significa que a fonte não está fornecendo quadros.
+            // Encerrar aqui evita continuar gravando apenas o áudio/fotograma antigo.
+            stopRecordingAfterVideoInterruption(
+              recordingRecorder,
+              'O navegador interrompeu temporariamente a faixa de vídeo da câmera. A gravação foi finalizada para não gerar um clipe com imagem congelada.'
+            );
+          });
+          recordingVideoTrack.addEventListener('ended', () => {
+            stopRecordingAfterVideoInterruption(
+              recordingRecorder,
+              'A faixa da câmera foi encerrada pelo navegador. A gravação foi finalizada para preservar um arquivo consistente.'
+            );
+          }, { once: true });
+          recordingRecorder.addEventListener('dataavailable', (event) => {
             if (event.data && event.data.size > 0) recordedChunks.push(event.data);
-          };
-          mediaRecorder.onerror = (event) => {
+          });
+          recordingRecorder.addEventListener('error', (event) => {
             console.error('Erro na gravação:', event.error || event);
             showToast('O navegador encontrou um erro durante a gravação.', 4500);
-          };
-          mediaRecorder.onstop = () => {
+          });
+          recordingRecorder.addEventListener('stop', () => {
+            // A API entrega o último dataavailable antes de stop. Reunimos todos
+            // os dados efetivamente emitidos e só substituímos o clipe anterior
+            // quando a nova gravação realmente contém dados.
+            const completedChunks = recordedChunks.slice();
             stopRecordingClock();
-            const chunkType = recordedChunks.find((chunk) => chunk && chunk.type)?.type || '';
-            const recorderType = mediaRecorder && mediaRecorder.mimeType ? mediaRecorder.mimeType : '';
-            const detectedType = recorderType || chunkType || 'video/webm';
-            const type = /mp4/i.test(detectedType) ? 'video/mp4' : /webm/i.test(detectedType) ? 'video/webm' : detectedType;
-            lastRecordingBlob = new Blob(recordedChunks, { type });
-            finalTrimmedBlob = null;
-            const extension = /mp4/i.test(type) ? 'mp4' : 'webm';
-            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-            finalVideoName = `teleprompter-natural-${stamp}.${extension}`;
+            const completedBlob = assembleRecordedVideoBlob(completedChunks, recordingRecorder);
             isRecording = false;
             isRecordingPaused = false;
+            releaseRecordingCaptureStream();
             document.body.classList.remove('recording-active');
             $('recordingBadge').classList.remove('active');
             $('recordPauseBtn').disabled = true;
@@ -2403,20 +2640,50 @@
             $('recordBtn').disabled = false;
             $('recordBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg> Gravar vídeo';
             stopCameraStream();
-            $('cameraNote').textContent = lastRecordingBlob.size ? `Gravação pronta · ${(lastRecordingBlob.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB` : 'Gravação finalizada sem dados de vídeo.';
+
+            if (completedBlob && completedBlob.size > 0) {
+              lastRecordingBlob = completedBlob;
+              recordingHadAudioTrack = recordingAudioAvailable;
+              lastRecordingDurationDiagnostic = '';
+              finalTrimmedBlob = null;
+              finalTrimmedRangeKey = '';
+              preparedReviewedArtifact = null;
+              preparedReviewedSourceBlob = null;
+              preparedReviewedRangeKey = '';
+              const extension = getVideoExtension(lastRecordingBlob) || 'video';
+              const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+              finalVideoName = `teleprompter-natural-${stamp}.${extension}`;
+              updateReviewLastButton();
+              $('cameraNote').textContent = `Gravação pronta · ${(lastRecordingBlob.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+            } else {
+              lastRecordingDurationSeconds = previousRecordingDurationSeconds;
+              $('cameraNote').textContent = lastRecordingBlob && lastRecordingBlob.size
+                ? 'A nova gravação não foi finalizada; a gravação anterior continua disponível.'
+                : 'Gravação finalizada sem dados de vídeo.';
+              showToast('O navegador não entregou dados completos para esta gravação. A gravação anterior foi preservada.', 5500);
+              updateReviewLastButton();
+            }
+
             if (pendingStopModal) {
               pendingStopModal = false;
-              if (lastRecordingBlob.size > 0) openReviewModal();
+              if (lastRecordingBlob && lastRecordingBlob.size > 0) openReviewModal();
               else showStopModal();
             }
-            notifyIntegration('recording_ready', { mimeType: lastRecordingBlob.type, sizeBytes: lastRecordingBlob.size });
-          };
-          mediaRecorder.start(1000);
+            notifyIntegration('recording_ready', {
+              mimeType: completedBlob ? completedBlob.type : '',
+              sizeBytes: completedBlob ? completedBlob.size : 0
+            });
+          }, { once: true });
+          // Sem timeslice/requestData: o navegador entrega um único Blob final ao parar.
+          // Evita concatenar fragmentos MP4/WebM em navegadores móveis com limitações de muxing.
+          recordingRecorder.start();
           isRecording = true;
           isRecordingPaused = false;
+          updateReviewLastButton();
           document.body.classList.add('recording-active');
           recordingStartedAt = Date.now();
           startRecordingClock();
+          startRecordingFrameMonitor(recordingRecorder);
           $('recordingBadge').classList.add('active');
           $('recordingStateLabel').textContent = 'GRAVANDO';
           $('recordPauseBtn').disabled = false;
@@ -2427,8 +2694,10 @@
           if (!isPlaying) startReading();
         } catch (error) {
           console.error('Não foi possível iniciar a gravação:', error);
+          releaseRecordingCaptureStream();
           clearRecordingCountdown();
           exitRecordingMode();
+          updateReviewLastButton();
           showToast('Não foi possível iniciar a gravação neste formato. Tente novamente ou use apenas o teleprompter.', 5000);
           isRecording = false;
           document.body.classList.remove('recording-active');
@@ -2468,7 +2737,27 @@
         }
       }
 
-      function openReviewModal() {
+      function updateReviewLastButton() {
+        const button = $('reviewLastBtn');
+        if (!button) return;
+        const available = Boolean(lastRecordingBlob && lastRecordingBlob.size > 0);
+        button.hidden = !available;
+        button.disabled = !available || isRecording || isExportingVideo;
+      }
+
+      async function openReviewModal() {
+        if (!lastRecordingBlob || !lastRecordingBlob.size) { showStopModal(); return; }
+        // Corrige apenas o MIME quando o cabeçalho real do contêiner divergir,
+        // para que a prévia use o mesmo tipo confirmado na exportação.
+        const sourceBlob = lastRecordingBlob;
+        try {
+          const correctedBlob = await correctBlobMimeFromContainer(sourceBlob);
+          if (lastRecordingBlob === sourceBlob && correctedBlob && correctedBlob.size === sourceBlob.size) {
+            lastRecordingBlob = correctedBlob;
+          }
+        } catch (error) {
+          console.warn('Não foi possível confirmar o tipo de contêiner antes da prévia:', error);
+        }
         if (!lastRecordingBlob || !lastRecordingBlob.size) { showStopModal(); return; }
         if (reviewObjectUrl) URL.revokeObjectURL(reviewObjectUrl);
         reviewObjectUrl = URL.createObjectURL(lastRecordingBlob);
@@ -2487,16 +2776,17 @@
         $('reviewDiscardBtn').disabled = false;
         reviewModal.classList.add('show');
         waitForMediaEvent(reviewVideo, 'loadedmetadata', 12000).then(() => {
-          reviewDurationSeconds = Number.isFinite(reviewVideo.duration)
+          const mediaDuration = Number.isFinite(reviewVideo.duration) && reviewVideo.duration > 0
             ? reviewVideo.duration
-            : Math.max(0.1, (Date.now() - recordingStartedAt) / 1000);
+            : 0;
+          reviewDurationSeconds = mediaDuration || Math.max(0.1, lastRecordingDurationSeconds || (Date.now() - recordingStartedAt) / 1000);
           trimStartSeconds = 0;
           trimEndSeconds = reviewDurationSeconds;
           updateTrimInterface();
-          $('reviewStatus').textContent = 'Pronto para revisar. Ajuste os marcadores para cortar o início ou o fim.';
+          $('reviewStatus').textContent = getRecordingReviewDiagnostic(lastRecordingBlob, mediaDuration);
         }).catch((error) => {
           console.warn('Não foi possível carregar a prévia do vídeo:', error);
-          $('reviewStatus').textContent = 'A prévia não pôde ser aberta neste navegador. Tente salvar o original.';
+          $('reviewStatus').textContent = `A prévia não pôde validar os metadados neste navegador. ${getVideoFormatNotice(lastRecordingBlob)} Confira a duração após salvar.`;
         });
       }
 
@@ -2584,16 +2874,15 @@
           recorder = createMediaRecorder(outputStream, preferredOptions);
           const chunks = [];
           const outputBlobPromise = new Promise((resolve, reject) => {
-            recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
-            recorder.onerror = (event) => reject(event.error || new Error('Falha ao recodificar o trecho.'));
-            recorder.onstop = () => {
-              const chunkType = chunks.find((chunk) => chunk.type)?.type || '';
-              const chosenType = recorder.mimeType || chunkType || 'video/webm';
-              const normalizedType = /mp4/i.test(chosenType) ? 'video/mp4' : /webm/i.test(chosenType) ? 'video/webm' : chosenType;
-              const result = new Blob(chunks, { type: normalizedType });
+            recorder.addEventListener('dataavailable', (event) => {
+              if (event.data && event.data.size) chunks.push(event.data);
+            });
+            recorder.addEventListener('error', (event) => reject(event.error || new Error('Falha ao recodificar o trecho.')));
+            recorder.addEventListener('stop', () => {
+              const result = assembleRecordedVideoBlob(chunks.slice(), recorder);
               if (!result.size) reject(new Error('O navegador não gerou dados para o vídeo recortado.'));
               else resolve(result);
-            };
+            }, { once: true });
           });
 
           const stopRecorder = () => {
@@ -2601,7 +2890,8 @@
               try { recorder.stop(); } catch (error) { console.warn('Falha ao finalizar recorte:', error); }
             }
           };
-          recorder.start(300);
+          // Também finaliza o trecho em um único Blob para preservar o contêiner.
+          recorder.start();
           await temporaryVideo.play();
 
           const drawAndCheck = () => {
@@ -2682,26 +2972,55 @@
         return finalTrimmedBlob;
       }
 
+      async function prepareReviewedVideoArtifact() {
+        const rangeKey = `${trimStartSeconds.toFixed(2)}:${trimEndSeconds.toFixed(2)}`;
+        if (preparedReviewedArtifact && preparedReviewedSourceBlob === lastRecordingBlob && preparedReviewedRangeKey === rangeKey) {
+          return preparedReviewedArtifact;
+        }
+        let blob = await getReviewedVideoBlob();
+        if (!blob || !blob.size) throw new Error('O navegador não gerou um arquivo de vídeo válido.');
+        blob = await correctBlobMimeFromContainer(blob);
+        const extension = getVideoExtension(blob);
+        const mimeType = normalizeVideoMimeType(blob.type);
+        if (!extension || !mimeType || !mimeType.startsWith('video/')) {
+          throw new Error('O navegador não informou um contêiner de vídeo reconhecido. O arquivo não será rotulado como MP4 ou WebM por suposição. Tente gravar em outro navegador/dispositivo com suporte nativo a vídeo.');
+        }
+        const filename = getVideoFilename(blob);
+        const file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
+        if (file.size !== blob.size) throw new Error('O arquivo preparado não corresponde ao tamanho da gravação original.');
+        preparedReviewedArtifact = { blob, file, filename, mimeType, extension };
+        preparedReviewedSourceBlob = lastRecordingBlob;
+        preparedReviewedRangeKey = rangeKey;
+        return preparedReviewedArtifact;
+      }
+
+      function getReviewedArtifactStatus(artifact) {
+        const length = Math.max(0, trimEndSeconds - trimStartSeconds);
+        const durationLabel = formatVideoTime(length || reviewDurationSeconds);
+        const formatLabel = artifact.extension.toUpperCase();
+        const diagnostics = [lastRecordingFormatDiagnostic, lastRecordingDurationDiagnostic].filter(Boolean).join(' ');
+        return `Arquivo final pronto · ${formatLabel} · ${durationLabel} · ${(artifact.file.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB. ${diagnostics} ${getVideoFormatNotice(artifact.blob)}`;
+      }
+
       async function saveReviewedVideo() {
         if (isExportingVideo) return;
         isExportingVideo = true;
         $('reviewSaveBtn').disabled = true;
         $('reviewShareBtn').disabled = true;
-        setReviewProcessing(true, 'Preparando o vídeo para salvar…');
-        $('reviewStatus').textContent = 'Aguarde enquanto preparamos seu vídeo.';
+        setReviewProcessing(true, 'Preparando o arquivo final para salvar…');
+        $('reviewStatus').textContent = 'Aguarde enquanto preparamos o arquivo final.';
         await waitForReviewPaint();
         try {
-          // Sem recorte, getReviewedVideoBlob retorna o Blob original sem reconversão.
-          const blob = await getReviewedVideoBlob();
-          setReviewProcessing(true, 'Salvando vídeo no dispositivo…');
+          const artifact = await prepareReviewedVideoArtifact();
+          $('reviewStatus').textContent = getReviewedArtifactStatus(artifact);
+          setReviewProcessing(true, 'Arquivo pronto. Enviando o mesmo vídeo final para os downloads…');
           await waitForReviewPaint();
-          downloadBlob(blob, getVideoFilename(blob));
+          downloadBlob(artifact.file, artifact.filename);
           reviewModal.classList.remove('show');
-          $('reviewStatus').textContent = '';
         } catch (error) {
-          console.error('Falha ao gerar ou salvar vídeo recortado:', error);
-          $('reviewStatus').textContent = 'Não foi possível gerar o recorte. Ajuste os marcadores ou selecione o clipe completo para salvar o original.';
-          showToast(error.message || 'Não foi possível processar o vídeo neste navegador.', 5200);
+          console.error('Falha ao preparar ou salvar o vídeo:', error);
+          $('reviewStatus').textContent = error.message || 'Não foi possível preparar o arquivo final.';
+          showToast(error.message || 'Não foi possível salvar o vídeo neste navegador.', 6000);
         } finally {
           isExportingVideo = false;
           setReviewProcessing(false);
@@ -2715,34 +3034,45 @@
         isExportingVideo = true;
         $('reviewSaveBtn').disabled = true;
         $('reviewShareBtn').disabled = true;
-        setReviewProcessing(true, 'Preparando seu vídeo para compartilhar…');
-        $('reviewStatus').textContent = 'Aguarde enquanto preparamos o arquivo.';
-        await waitForReviewPaint();
+        setReviewProcessing(true, 'Preparando o mesmo arquivo final usado em Salvar…');
+        $('reviewStatus').textContent = 'Aguarde enquanto preparamos o vídeo final.';
         try {
-          // Sem recorte, o arquivo gravado é reutilizado diretamente.
-          const blob = await getReviewedVideoBlob();
-          const filename = getVideoFilename(blob);
-          if (navigator.share && navigator.canShare) {
-            const file = new File([blob], filename, { type: blob.type || 'video/webm' });
-            if (navigator.canShare({ files: [file] })) {
-              // Oculta a camada antes de abrir a interface nativa de compartilhamento.
-              setReviewProcessing(false);
-              $('reviewStatus').textContent = 'Abrindo opções de compartilhamento…';
-              await navigator.share({ files: [file], title: 'Gravação — Teleprompter Natural', text: 'Vídeo revisado com o Teleprompter Natural.' });
+          const artifact = await prepareReviewedVideoArtifact();
+          $('reviewStatus').textContent = getReviewedArtifactStatus(artifact);
+
+          // Não aguarda animações antes de navigator.share: isso preserva melhor
+          // a ativação do toque exigida por alguns navegadores móveis.
+          let canShareFile = false;
+          if (navigator.share && typeof navigator.canShare === 'function') {
+            try { canShareFile = navigator.canShare({ files: [artifact.file] }); }
+            catch (capabilityError) { console.warn('O navegador não conseguiu validar o compartilhamento de arquivos:', capabilityError); }
+          }
+          if (canShareFile) {
+            setReviewProcessing(false);
+            $('reviewStatus').textContent = `Arquivo pronto (${artifact.extension.toUpperCase()}). Abrindo o menu de compartilhamento…`;
+            try {
+              await navigator.share({
+                files: [artifact.file],
+                title: 'Gravação — Teleprompter Natural',
+                text: 'Vídeo revisado com o Teleprompter Natural.'
+              });
               reviewModal.classList.remove('show');
               return;
+            } catch (shareError) {
+              if (shareError && shareError.name === 'AbortError') return;
+              console.warn('Compartilhamento nativo não foi concluído; será usado o mesmo arquivo no download:', shareError);
             }
           }
-          setReviewProcessing(true, 'Preparando o download do vídeo…');
+
+          setReviewProcessing(true, 'Arquivo final pronto. Preparando o download para anexar manualmente…');
           await waitForReviewPaint();
-          downloadBlob(blob, filename);
+          downloadBlob(artifact.file, artifact.filename);
           reviewModal.classList.remove('show');
-          showToast('Compartilhamento de arquivo indisponível. O vídeo foi baixado para anexar no aplicativo desejado.');
+          showToast('O compartilhamento direto não foi concluído. O mesmo arquivo final foi baixado para você anexar no WhatsApp ou YouTube.', 6000);
         } catch (error) {
-          if (error && error.name === 'AbortError') return;
-          console.error('Falha ao compartilhar vídeo revisado:', error);
-          $('reviewStatus').textContent = 'Não foi possível processar o recorte para compartilhar. O vídeo original continua preservado.';
-          showToast(error.message || 'Não foi possível compartilhar o vídeo.', 5200);
+          console.error('Falha ao preparar ou compartilhar o vídeo:', error);
+          $('reviewStatus').textContent = error.message || 'Não foi possível preparar o arquivo final.';
+          showToast(error.message || 'Não foi possível compartilhar o vídeo neste navegador.', 6000);
         } finally {
           isExportingVideo = false;
           setReviewProcessing(false);
@@ -2760,8 +3090,12 @@
         reviewVideo.removeAttribute('src');
         reviewVideo.load();
         lastRecordingBlob = null;
+        updateReviewLastButton();
         finalTrimmedBlob = null;
         finalTrimmedRangeKey = '';
+        preparedReviewedArtifact = null;
+        preparedReviewedSourceBlob = null;
+        preparedReviewedRangeKey = '';
         recordingHadAudioTrack = false;
         recordedChunks = [];
         finalVideoName = '';
@@ -2811,7 +3145,7 @@
             URL.revokeObjectURL(objectUrlForDownload);
             objectUrlForDownload = null;
           }
-        }, 30000);
+        }, 600000);
         showToast('Arquivo enviado para os downloads do dispositivo.');
       }
 
@@ -3016,6 +3350,14 @@
       $('recordPauseBtn').addEventListener('click', toggleRecordingPause);
       $('recordSpeedDown').addEventListener('click', () => adjustRecordingSpeed(-2));
       $('recordSpeedUp').addEventListener('click', () => adjustRecordingSpeed(2));
+      $('recordWidthRange').addEventListener('input', () => {
+        $('widthRange').value = $('recordWidthRange').value;
+        updateControlLabels();
+        persistSettings();
+      });
+      $('reviewLastBtn').addEventListener('click', () => {
+        if (lastRecordingBlob && lastRecordingBlob.size > 0 && !isRecording) openReviewModal();
+      });
       $('skipCountdownBtn').addEventListener('click', skipRecordingCountdown);
       $('fullscreenBtn').addEventListener('click', openFullscreen);
       $('emailInput').addEventListener('change', () => {
@@ -3050,7 +3392,15 @@
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
         window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch((error) => console.warn('PWA: não foi possível registrar o Service Worker:', error)));
       }
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !appShell.classList.contains('auth-locked')) revalidateActiveSession(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && isRecording) {
+          stopRecordingAfterVideoInterruption(
+            mediaRecorder,
+            'O aplicativo foi colocado em segundo plano. A gravação foi finalizada para evitar que o navegador suspenda a câmera e deixe a imagem congelada.'
+          );
+        }
+        if (document.visibilityState === 'visible' && !appShell.classList.contains('auth-locked')) revalidateActiveSession();
+      });
       document.addEventListener('fullscreenchange', updateFullscreenButton);
       document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
       document.addEventListener('fullscreenchange', () => {
@@ -3143,6 +3493,7 @@
       });
       window.addEventListener('resize', updateReadPosition);
       window.addEventListener('beforeunload', () => {
+        releaseRecordingCaptureStream();
         if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
         if (objectUrlForDownload) URL.revokeObjectURL(objectUrlForDownload);
         if (reviewObjectUrl) URL.revokeObjectURL(reviewObjectUrl);
@@ -3155,6 +3506,7 @@
       try { savedSettings = JSON.parse(safeReadStorage(SETTINGS_KEY) || 'null'); }
       catch (error) { console.warn('Preferências salvas inválidas:', error); }
       applySettings(savedSettings);
+      updateReviewLastButton();
       renderScript();
       updateReadPosition();
       updateTimer();
