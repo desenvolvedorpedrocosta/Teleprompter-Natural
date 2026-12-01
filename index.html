@@ -2103,17 +2103,29 @@
       function getSupportedMimeTypes() {
         if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return [];
 
-        // MP4 vem primeiro; alguns navegadores anunciam suporte, mas podem
-        // recusar a criação do gravador. startRecording também tenta os fallbacks.
-        const preferredTypes = [
+        // Safari/WebKit para iPhone e iPad pode produzir MP4 com a faixa de
+        // vídeo congelada mesmo quando o gravador informa sucesso. Safari 18.4+
+        // também grava WebM (VP8/VP9 + Opus), formato não afetado por esse defeito.
+        // Por isso, nesses aparelhos, tenta WebM primeiro e mantém MP4 como
+        // fallback automático para versões que não oferecem gravação WebM.
+        const userAgent = navigator.userAgent || '';
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent) ||
+          (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+
+        const mp4Types = [
           'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
           'video/mp4;codecs=h264,aac',
           'video/mp4;codecs=avc1',
-          'video/mp4',
-          'video/webm;codecs=vp9,opus',
+          'video/mp4'
+        ];
+        const webmTypes = [
           'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp9,opus',
           'video/webm'
         ];
+        const preferredTypes = isAppleMobile
+          ? [...webmTypes, ...mp4Types]
+          : [...mp4Types, ...webmTypes];
 
         return preferredTypes.filter((type) => {
           try { return MediaRecorder.isTypeSupported(type); }
