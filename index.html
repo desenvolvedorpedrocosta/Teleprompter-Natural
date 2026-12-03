@@ -400,9 +400,10 @@
     .trim-field output { color: var(--accent); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
     .trim-field input[type="range"] { margin: 7px 0 3px; }
     .review-note { margin: 8px 0 13px !important; font-size: 10px !important; }
-    .review-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .review-actions .primary-btn, .review-actions .secondary-btn, .review-actions .danger-btn { min-height: 42px; width: 100%; }
-    .review-actions .danger-btn { grid-column: 1 / -1; }
+    .review-actions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
+    .review-actions .primary-btn, .review-actions .danger-btn { min-height: 42px; width: 100%; }
+    .review-actions #reviewSaveBtn { width: min(100%, 300px); justify-self: center; }
+    .review-actions .danger-btn { grid-column: 1; width: min(100%, 360px); justify-self: center; }
     .review-close { display: block; margin: 10px auto 0; padding: 7px 12px; border: 0; color: var(--muted); background: transparent; font-size: 11px; }
     .review-close:hover { color: #fff; }
     .review-status { min-height: 16px; margin: 9px 0 0 !important; color: var(--accent) !important; font-size: 10px !important; text-align: center; }
@@ -1136,7 +1137,7 @@
       <div class="review-processing" id="reviewProcessing" aria-live="polite" aria-hidden="true"><div class="review-processing-card"><span class="review-processing-spinner" aria-hidden="true"></span><span id="reviewProcessingText">Preparando seu vídeo…</span></div></div>
       <div class="modal-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></div>
       <h3 id="reviewModalTitle">Revise sua gravação</h3>
-      <p>Assista ao vídeo e ajuste o início e o fim antes de salvar ou compartilhar.</p>
+      <p>Assista ao vídeo e ajuste o início e o fim antes de salvar.</p>
       <div class="review-video-wrap"><video id="reviewVideo" controls playsinline preload="metadata"></video></div>
       <div class="review-duration"><span id="reviewDurationText">Duração: --:--</span><span id="reviewSelectionText">Trecho: --:--</span></div>
       <div class="trim-controls">
@@ -1152,7 +1153,6 @@
       <p class="review-note">O recorte é aplicado ao arquivo exportado. O vídeo original permanece preservado até você descartar a gravação.</p>
       <div class="review-actions">
         <button class="primary-btn" id="reviewSaveBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H3V3z"/><path d="M7 3v6h10V3M7 21v-7h10v7"/></svg>Salvar</button>
-        <button class="secondary-btn" id="reviewShareBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg>Compartilhar</button>
         <button class="danger-btn" id="reviewDiscardBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>Descartar e gravar outro</button>
       </div>
       <p class="review-status" id="reviewStatus" aria-live="polite"></p>
@@ -1266,6 +1266,7 @@
       const downloadObjectUrls = new Set();
       let isFinalizingRecording = false;
       let lastRecordingIntegrityDiagnostic = '';
+      let mediaConversionModulePromise = null;
 
       const defaults = {
         speed: NATURAL_SPEED,
@@ -2132,17 +2133,26 @@
       function getSupportedMimeTypes() {
         if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return [];
 
-        // MP4 vem primeiro; alguns navegadores anunciam suporte, mas podem
-        // recusar a criação do gravador. startRecording também tenta os fallbacks.
-        const preferredTypes = [
+        // No Safari/iOS, WebM evita o defeito específico do MediaRecorder MP4
+        // documentado no WebKit. O MP4 permanece como fallback para versões
+        // que ainda não oferecem WebM. Em Android/desktop, a ordem original é mantida.
+        const userAgent = navigator.userAgent || '';
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent) ||
+          (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+        const mp4Types = [
           'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
           'video/mp4;codecs=h264,aac',
           'video/mp4;codecs=avc1',
-          'video/mp4',
-          'video/webm;codecs=vp9,opus',
+          'video/mp4'
+        ];
+        const webmTypes = [
           'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp9,opus',
           'video/webm'
         ];
+        const preferredTypes = isAppleMobile
+          ? [...webmTypes, ...mp4Types]
+          : [...mp4Types, ...webmTypes];
 
         return preferredTypes.filter((type) => {
           try { return MediaRecorder.isTypeSupported(type); }
@@ -2728,6 +2738,14 @@
                 } else if (!rejectionReason && completedDurationSeconds > 0 && !(inspectedDuration > 0)) {
                   integrityNote = 'A duração interna do arquivo não pôde ser lida automaticamente. Confira a reprodução completa antes de compartilhar ou salvar.';
                 }
+                if (!rejectionReason && completedDurationSeconds >= 8) {
+                  const packetCoverage = await inspectEncodedMediaCoverage(acceptedBlob, completedDurationSeconds, recordingAudioAvailable);
+                  if (packetCoverage.checked && !packetCoverage.valid) {
+                    rejectionReason = packetCoverage.message;
+                  } else if (!packetCoverage.checked && packetCoverage.notice) {
+                    integrityNote = [integrityNote, packetCoverage.notice].filter(Boolean).join(' ');
+                  }
+                }
                 if (!rejectionReason && completedDurationSeconds >= 15) {
                   const averageBitrate = (acceptedBlob.size * 8) / completedDurationSeconds;
                   if (averageBitrate < 20000) {
@@ -2786,9 +2804,11 @@
               accepted: !rejectionReason
             });
           }, { once: true });
-          // Mantém a sessão em um único fluxo contínuo; não solicita fragmentação
-          // manual de dados intermediários, evitando concatenação de segmentos em celulares.
-          recordingRecorder.start();
+          // Correção do defeito WebKit 315091: em MP4, start() sem timeslice pode
+          // parar de gravar quadros enquanto o áudio continua. O intervalo de 1 s
+          // mantém a faixa de vídeo contínua; os segmentos desta mesma sessão são
+          // concatenados em ordem somente depois do último dataavailable e do stop.
+          recordingRecorder.start(1000);
           isRecording = true;
           isRecordingPaused = false;
           updateReviewLastButton();
@@ -2889,7 +2909,6 @@
         trimEndSeconds = 0;
         $('reviewStatus').textContent = 'Carregando prévia do vídeo…';
         $('reviewSaveBtn').disabled = false;
-        $('reviewShareBtn').disabled = false;
         $('reviewDiscardBtn').disabled = false;
         reviewModal.classList.add('show');
         waitForMediaEvent(reviewVideo, 'loadedmetadata', 12000).then(() => {
@@ -3008,8 +3027,9 @@
               try { recorder.stop(); } catch (error) { console.warn('Falha ao finalizar recorte:', error); }
             }
           };
-          // Também finaliza o trecho em um único Blob para preservar o contêiner.
-          recorder.start();
+          // O recorte também pode gerar MP4 no WebKit; usa o mesmo timeslice
+          // para evitar a interrupção dos quadros durante a recodificação.
+          recorder.start(1000);
           await temporaryVideo.play();
 
           const drawAndCheck = () => {
@@ -3066,7 +3086,7 @@
         overlay.classList.toggle('show', !!active);
         overlay.setAttribute('aria-hidden', active ? 'false' : 'true');
         $('reviewProcessingText').textContent = message;
-        ['reviewSaveBtn', 'reviewShareBtn', 'reviewDiscardBtn', 'reviewCloseBtn'].forEach((id) => {
+        ['reviewSaveBtn', 'reviewDiscardBtn', 'reviewCloseBtn'].forEach((id) => {
           const button = $(id);
           if (button) button.disabled = !!active;
         });
@@ -3091,6 +3111,304 @@
         return finalTrimmedBlob;
       }
 
+      async function loadMediaConversionLibrary() {
+        if (!mediaConversionModulePromise) {
+          // Carregado após STOP para conferir a faixa de vídeo e reutilizado ao Salvar.
+          // Se a rede/CDN falhar, limpa a Promise para permitir nova tentativa.
+          mediaConversionModulePromise = import('https://esm.sh/mediabunny@1.66.5').catch((error) => {
+            mediaConversionModulePromise = null;
+            throw error;
+          });
+        }
+        return mediaConversionModulePromise;
+      }
+
+      async function measureEncodedTrackCoverage(track, EncodedPacketSink) {
+        if (!track || typeof EncodedPacketSink !== 'function') return { packetCount: 0, coverage: 0 };
+        const sink = new EncodedPacketSink(track);
+        let packetCount = 0;
+        let firstTimestamp = Infinity;
+        let lastTimestamp = -Infinity;
+        // Calcula somente o alcance dos timestamps, sem manter os pacotes na memória.
+        for await (const packet of sink.packets()) {
+          const timestamp = Number(packet && packet.timestamp);
+          if (!Number.isFinite(timestamp)) continue;
+          packetCount += 1;
+          firstTimestamp = Math.min(firstTimestamp, timestamp);
+          lastTimestamp = Math.max(lastTimestamp, timestamp);
+        }
+        if (!packetCount) return { packetCount: 0, coverage: 0 };
+        return { packetCount, coverage: Math.max(0, lastTimestamp - firstTimestamp) };
+      }
+
+      function validateEncodedTrackCoverage(metrics, expectedDuration, trackLabel) {
+        const expected = Number(expectedDuration) || 0;
+        if (!metrics || !metrics.packetCount) {
+          return { valid: false, message: `A faixa ${trackLabel} não contém amostras suficientes para confirmar a gravação completa.` };
+        }
+        const tolerance = Math.max(2.5, expected * 0.06);
+        if (expected > 0 && metrics.coverage < expected - tolerance) {
+          return {
+            valid: false,
+            message: `A faixa ${trackLabel} contém amostras por ${formatVideoTime(metrics.coverage)}, mas a gravação deveria ter ${formatVideoTime(expected)}. O arquivo foi bloqueado para não salvar um vídeo truncado.`
+          };
+        }
+        return { valid: true, message: '' };
+      }
+
+      async function inspectEncodedMediaCoverage(blob, expectedDuration, audioRequired = false) {
+        let input = null;
+        try {
+          const media = await loadMediaConversionLibrary();
+          if (typeof media.EncodedPacketSink !== 'function') throw new Error('Leitor de amostras codificadas indisponível nesta versão da biblioteca.');
+          input = new media.Input({ source: new media.BlobSource(blob), formats: media.ALL_FORMATS });
+          const videoTrack = await input.getPrimaryVideoTrack();
+          const audioTrack = await input.getPrimaryAudioTrack();
+          if (!videoTrack) {
+            return { checked: true, valid: false, message: 'O arquivo não contém uma faixa de vídeo identificável.' };
+          }
+          if (audioRequired && !audioTrack) {
+            return { checked: true, valid: false, message: 'O arquivo não preservou a faixa de áudio original.' };
+          }
+          const videoMetrics = await measureEncodedTrackCoverage(videoTrack, media.EncodedPacketSink);
+          const videoCheck = validateEncodedTrackCoverage(videoMetrics, expectedDuration, 'de vídeo');
+          if (!videoCheck.valid) return { checked: true, valid: false, message: videoCheck.message, videoMetrics };
+          if (audioRequired) {
+            const audioMetrics = await measureEncodedTrackCoverage(audioTrack, media.EncodedPacketSink);
+            const audioCheck = validateEncodedTrackCoverage(audioMetrics, expectedDuration, 'de áudio');
+            if (!audioCheck.valid) return { checked: true, valid: false, message: audioCheck.message, videoMetrics, audioMetrics };
+            return { checked: true, valid: true, videoMetrics, audioMetrics };
+          }
+          return { checked: true, valid: true, videoMetrics };
+        } catch (error) {
+          console.warn('A conferência por amostras codificadas não ficou disponível:', error);
+          return {
+            checked: false,
+            valid: null,
+            notice: 'A conferência avançada das amostras não ficou disponível neste aparelho/rede. A gravação foi mantida; confira a reprodução até o final antes de salvar.'
+          };
+        } finally {
+          if (input && typeof input.dispose === 'function') {
+            try { input.dispose(); } catch (_) {}
+          }
+        }
+      }
+
+      async function convertReviewedVideoToStandardMp4(sourceBlob, expectedDurationSeconds) {
+        const sourceExtension = getVideoExtension(sourceBlob);
+        if (!['mp4', 'webm', 'mov'].includes(sourceExtension)) {
+          return {
+            blob: sourceBlob,
+            notice: 'O formato original não pôde ser convertido com segurança; o arquivo original será preservado.'
+          };
+        }
+
+        // A conversão em memória exige espaço adicional para entrada, saída e quadros.
+        // Acima deste limite, o arquivo original permanece intacto.
+        const conversionMemoryLimit = 220 * 1024 * 1024;
+        if (sourceBlob.size > conversionMemoryLimit) {
+          return {
+            blob: sourceBlob,
+            notice: `A conversão MP4 foi pulada porque o arquivo excede ${Math.round(conversionMemoryLimit / (1024 * 1024))} MB. O formato original será salvo sem alteração.`
+          };
+        }
+
+        let input = null;
+        let verificationInput = null;
+        try {
+          setReviewProcessing(true, 'Verificando as faixas e a duração para preparar um MP4 compatível…');
+          const media = await loadMediaConversionLibrary();
+          const {
+            Input, BlobSource, ALL_FORMATS, Output, Mp4OutputFormat,
+            BufferTarget, Conversion, Quality, EncodedPacketSink, canEncodeVideo, canEncodeAudio
+          } = media;
+          if (typeof EncodedPacketSink !== 'function') throw new Error('Leitor de amostras codificadas indisponível para validar o MP4.');
+
+          input = new Input({ source: new BlobSource(sourceBlob), formats: ALL_FORMATS });
+          const sourceDuration = Number(await input.computeDuration());
+          const sourceVideoTrack = await input.getPrimaryVideoTrack();
+          const sourceAudioTrack = await input.getPrimaryAudioTrack();
+          if (!sourceVideoTrack || !(sourceDuration > 0)) {
+            throw new Error('Não foi possível identificar uma faixa de vídeo com duração calculável.');
+          }
+          if (recordingHadAudioTrack && !sourceAudioTrack) {
+            throw new Error('A faixa de áudio original não foi encontrada na gravação.');
+          }
+
+          const expectedDuration = Number(expectedDurationSeconds) || sourceDuration;
+          const inputTolerance = Math.max(2.5, expectedDuration * 0.06);
+          if (Math.abs(sourceDuration - expectedDuration) > inputTolerance) {
+            throw new Error(`A leitura das amostras encontrou ${formatVideoTime(sourceDuration)}, mas a gravação selecionada tem ${formatVideoTime(expectedDuration)}. A conversão foi cancelada para preservar o original.`);
+          }
+          // A duração geral pode ser prolongada pelo áudio mesmo quando os quadros
+          // de vídeo pararam. Confere os timestamps dos pacotes de vídeo separadamente.
+          const sourceVideoMetrics = await measureEncodedTrackCoverage(sourceVideoTrack, EncodedPacketSink);
+          const sourceVideoCheck = validateEncodedTrackCoverage(sourceVideoMetrics, expectedDuration, 'de vídeo original');
+          if (!sourceVideoCheck.valid) {
+            const incompleteVideoError = new Error(sourceVideoCheck.message);
+            incompleteVideoError.code = 'SOURCE_VIDEO_INCOMPLETE';
+            throw incompleteVideoError;
+          }
+
+          const width = Math.max(2, Math.round(await sourceVideoTrack.getDisplayWidth() || 1280));
+          const height = Math.max(2, Math.round(await sourceVideoTrack.getDisplayHeight() || 720));
+          const outputTarget = new BufferTarget();
+          const output = new Output({
+            format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+            target: outputTarget
+          });
+
+          let conversionOptions;
+          if (sourceExtension === 'mp4') {
+            // MP4/fMP4 H.264/AAC pode ser apenas remultiplexado: corrige o índice
+            // e a duração do contêiner sem recodificar nem perder qualidade.
+            conversionOptions = {
+              input,
+              output,
+              video: { codec: 'avc' }
+            };
+            if (sourceAudioTrack) conversionOptions.audio = { codec: 'aac' };
+          } else {
+            // WebM/MOV só vira MP4 se houver codificadores H.264 e AAC reais.
+            const videoCanEncode = await canEncodeVideo('avc', { width, height, frameRate: 30 });
+            const audioCanEncode = !sourceAudioTrack || await canEncodeAudio('aac');
+            if (!videoCanEncode || !audioCanEncode) {
+              throw new Error('Este navegador não oferece codificação H.264/AAC compatível para criar MP4.');
+            }
+            conversionOptions = {
+              input,
+              output,
+              video: {
+                codec: 'avc',
+                quality: new Quality('medium'),
+                hardwareAcceleration: 'prefer-hardware',
+                forceTranscode: true
+              },
+              copy: false
+            };
+            if (sourceAudioTrack) {
+              conversionOptions.audio = {
+                codec: 'aac',
+                bitrate: 128000,
+                forceTranscode: true
+              };
+            }
+          }
+
+          let conversion = await Conversion.init(conversionOptions);
+          if (!conversion.isValid && sourceExtension === 'mp4') {
+            // Se o MP4 original tiver codecs não copiáveis, tenta recodificar
+            // apenas quando H.264/AAC estiverem disponíveis.
+            const videoCanEncode = await canEncodeVideo('avc', { width, height, frameRate: 30 });
+            const audioCanEncode = !sourceAudioTrack || await canEncodeAudio('aac');
+            if (videoCanEncode && audioCanEncode) {
+              const transcodeTarget = new BufferTarget();
+              const transcodeOutput = new Output({
+                format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+                target: transcodeTarget
+              });
+              const transcodeOptions = {
+                input,
+                output: transcodeOutput,
+                video: {
+                  codec: 'avc',
+                  quality: new Quality('medium'),
+                  hardwareAcceleration: 'prefer-hardware',
+                  forceTranscode: true
+                },
+                copy: false
+              };
+              if (sourceAudioTrack) transcodeOptions.audio = { codec: 'aac', bitrate: 128000, forceTranscode: true };
+              conversion = await Conversion.init(transcodeOptions);
+              if (!conversion.isValid) throw new Error('O navegador não conseguiu preparar as faixas para o MP4.');
+              conversion.onProgress = (progress) => {
+                setReviewProcessing(true, `Convertendo e conferindo MP4… ${Math.max(0, Math.min(100, Math.round(progress * 100)))}%`);
+              };
+              await conversion.execute();
+              const transcodeBuffer = transcodeTarget.buffer;
+              if (!transcodeBuffer || !transcodeBuffer.byteLength) throw new Error('A recodificação não gerou dados MP4.');
+              const transcodedBlob = new Blob([transcodeBuffer], { type: 'video/mp4' });
+              return await verifyConvertedMp4(transcodedBlob, sourceDuration, expectedDuration, media, sourceAudioTrack);
+            }
+            throw new Error('As faixas do vídeo original não podem ser remultiplexadas para MP4 neste navegador.');
+          }
+          if (!conversion.isValid) throw new Error('O navegador não conseguiu preparar as faixas para o MP4.');
+
+          conversion.onProgress = (progress) => {
+            setReviewProcessing(true, `Organizando e conferindo MP4… ${Math.max(0, Math.min(100, Math.round(progress * 100)))}%`);
+          };
+          await conversion.execute();
+          const outputBuffer = outputTarget.buffer;
+          if (!outputBuffer || !outputBuffer.byteLength) throw new Error('O conversor não gerou dados MP4.');
+          const mp4Blob = new Blob([outputBuffer], { type: 'video/mp4' });
+          return await verifyConvertedMp4(mp4Blob, sourceDuration, expectedDuration, media, sourceAudioTrack);
+        } catch (error) {
+          if (error && error.code === 'SOURCE_VIDEO_INCOMPLETE') {
+            console.error('A faixa de vídeo original está truncada; exportação bloqueada:', error);
+            return { blob: null, fatal: true, notice: error.message };
+          }
+          console.warn('A geração de MP4 convencional não foi validada; preservando o arquivo original:', error);
+          return {
+            blob: sourceBlob,
+            notice: `Não foi possível confirmar um MP4 convencional íntegro neste aparelho. O original foi preservado como ${sourceExtension.toUpperCase()}. Motivo: ${error && error.message ? error.message : 'conversão indisponível'}.`
+          };
+        } finally {
+          if (verificationInput && typeof verificationInput.dispose === 'function') {
+            try { verificationInput.dispose(); } catch (_) {}
+          }
+          if (input && typeof input.dispose === 'function') {
+            try { input.dispose(); } catch (_) {}
+          }
+        }
+      }
+
+      async function verifyConvertedMp4(mp4Blob, sourceDuration, expectedDuration, media, sourceAudioTrack) {
+        const detectedContainer = await detectVideoContainerFromBytes(mp4Blob);
+        if (detectedContainer !== 'mp4') throw new Error('O resultado não passou na verificação binária do contêiner MP4.');
+
+        const verificationInput = new media.Input({ source: new media.BlobSource(mp4Blob), formats: media.ALL_FORMATS });
+        try {
+          const [convertedDuration, convertedVideoTrack, convertedAudioTrack] = await Promise.all([
+            verificationInput.computeDuration(),
+            verificationInput.getPrimaryVideoTrack(),
+            verificationInput.getPrimaryAudioTrack()
+          ]);
+          if (!convertedVideoTrack || !(convertedDuration > 0)) throw new Error('O MP4 gerado não apresentou vídeo e duração válidos.');
+          if (sourceAudioTrack && !convertedAudioTrack) throw new Error('O MP4 gerado não preservou a faixa de áudio.');
+          const convertedVideoMetrics = await measureEncodedTrackCoverage(convertedVideoTrack, media.EncodedPacketSink);
+          const convertedVideoCheck = validateEncodedTrackCoverage(convertedVideoMetrics, expectedDuration, 'de vídeo do MP4 convertido');
+          if (!convertedVideoCheck.valid) throw new Error(convertedVideoCheck.message);
+          if (sourceAudioTrack) {
+            const convertedAudioMetrics = await measureEncodedTrackCoverage(convertedAudioTrack, media.EncodedPacketSink);
+            const convertedAudioCheck = validateEncodedTrackCoverage(convertedAudioMetrics, expectedDuration, 'de áudio do MP4 convertido');
+            if (!convertedAudioCheck.valid) throw new Error(convertedAudioCheck.message);
+          }
+
+          const durationTolerance = Math.max(0.75, sourceDuration * 0.01);
+          if (Math.abs(convertedDuration - sourceDuration) > durationTolerance ||
+              Math.abs(convertedDuration - expectedDuration) > Math.max(2.5, expectedDuration * 0.06)) {
+            throw new Error(`A duração convertida (${formatVideoTime(convertedDuration)}) não corresponde à gravação completa (${formatVideoTime(expectedDuration)}).`);
+          }
+
+          const nativeInspection = await inspectVideoBlobDuration(mp4Blob, 15000);
+          if (!(nativeInspection.duration > 0) || nativeInspection.videoWidth <= 0 || nativeInspection.videoHeight <= 0) {
+            throw new Error('O player nativo não conseguiu confirmar o vídeo MP4 convertido.');
+          }
+          if (Math.abs(nativeInspection.duration - expectedDuration) > Math.max(2.5, expectedDuration * 0.06)) {
+            throw new Error('O player nativo informou uma duração divergente para o MP4 convertido.');
+          }
+
+          return {
+            blob: mp4Blob,
+            notice: `MP4 convencional gerado e conferido. Vídeo e áudio preservados; duração confirmada: ${formatVideoTime(convertedDuration)}.`
+          };
+        } finally {
+          if (verificationInput && typeof verificationInput.dispose === 'function') {
+            try { verificationInput.dispose(); } catch (_) {}
+          }
+        }
+      }
+
       async function prepareReviewedVideoArtifact() {
         const rangeKey = `${trimStartSeconds.toFixed(2)}:${trimEndSeconds.toFixed(2)}`;
         if (preparedReviewedArtifact && preparedReviewedSourceBlob === lastRecordingBlob && preparedReviewedRangeKey === rangeKey) {
@@ -3099,23 +3417,45 @@
         let blob = await getReviewedVideoBlob();
         if (!blob || !blob.size) throw new Error('O navegador não gerou um arquivo de vídeo válido.');
         blob = await correctBlobMimeFromContainer(blob);
+
         const outputInspection = await inspectVideoBlobDuration(blob, 12000);
         const expectedOutputDuration = Math.max(0, trimEndSeconds - trimStartSeconds);
+        if (expectedOutputDuration >= 8) {
+          const packetCoverage = await inspectEncodedMediaCoverage(blob, expectedOutputDuration, recordingHadAudioTrack);
+          if (packetCoverage.checked && !packetCoverage.valid) {
+            throw new Error(packetCoverage.message);
+          }
+          if (!packetCoverage.checked && packetCoverage.notice) {
+            lastRecordingIntegrityDiagnostic = [lastRecordingIntegrityDiagnostic, packetCoverage.notice].filter(Boolean).join(' ');
+          }
+        }
         if (outputInspection.duration > 0 && expectedOutputDuration > 0) {
           const durationDifference = Math.abs(outputInspection.duration - expectedOutputDuration);
           if (durationDifference > Math.max(2.5, expectedOutputDuration * 0.06)) {
             throw new Error(`O arquivo final informa ${formatVideoTime(outputInspection.duration)}, mas a faixa selecionada tem ${formatVideoTime(expectedOutputDuration)}. O download foi interrompido para não entregar um vídeo aparentemente curto.`);
           }
         }
+
+        setReviewProcessing(true, 'Conferindo se é possível gerar um MP4 convencional sem perder duração…');
+        const conversionResult = await convertReviewedVideoToStandardMp4(blob, expectedOutputDuration);
+        if (conversionResult.fatal || !conversionResult.blob) {
+          throw new Error(conversionResult.notice || 'A faixa de vídeo não passou na conferência de integridade. O arquivo não será exportado.');
+        }
+        blob = await correctBlobMimeFromContainer(conversionResult.blob);
+
         const extension = getVideoExtension(blob);
         const mimeType = normalizeVideoMimeType(blob.type);
         if (!extension || !mimeType || !mimeType.startsWith('video/')) {
-          throw new Error('O navegador não informou um contêiner de vídeo reconhecido. O arquivo não será rotulado como MP4 ou WebM por suposição. Tente gravar em outro navegador/dispositivo com suporte nativo a vídeo.');
+          throw new Error('O navegador não informou um contêiner de vídeo reconhecido. O arquivo não será rotulado como MP4 ou WebM por suposição.');
         }
         const filename = getVideoFilename(blob);
         const file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
-        if (file.size !== blob.size) throw new Error('O arquivo preparado não corresponde ao tamanho da gravação original.');
-        preparedReviewedArtifact = { blob, file, filename, mimeType, extension };
+        if (file.size !== blob.size) throw new Error('O arquivo preparado não corresponde ao tamanho da gravação conferida.');
+
+        preparedReviewedArtifact = {
+          blob, file, filename, mimeType, extension,
+          conversionNotice: conversionResult.notice || ''
+        };
         preparedReviewedSourceBlob = lastRecordingBlob;
         preparedReviewedRangeKey = rangeKey;
         return preparedReviewedArtifact;
@@ -3126,14 +3466,14 @@
         const durationLabel = formatVideoTime(length || reviewDurationSeconds);
         const formatLabel = artifact.extension.toUpperCase();
         const diagnostics = [lastRecordingFormatDiagnostic, lastRecordingDurationDiagnostic].filter(Boolean).join(' ');
-        return `Arquivo final pronto · ${formatLabel} · ${durationLabel} · ${(artifact.file.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB. ${diagnostics} ${getVideoFormatNotice(artifact.blob)}`;
+        const conversionNotice = artifact.conversionNotice ? `${artifact.conversionNotice} ` : '';
+        return `Arquivo final pronto · ${formatLabel} · ${durationLabel} · ${(artifact.file.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB. ${conversionNotice}${diagnostics} ${getVideoFormatNotice(artifact.blob)}`;
       }
 
       async function saveReviewedVideo() {
         if (isExportingVideo) return;
         isExportingVideo = true;
         $('reviewSaveBtn').disabled = true;
-        $('reviewShareBtn').disabled = true;
         setReviewProcessing(true, 'Preparando o arquivo final para salvar…');
         $('reviewStatus').textContent = 'Aguarde enquanto preparamos o arquivo final.';
         await waitForReviewPaint();
@@ -3143,6 +3483,7 @@
           setReviewProcessing(true, 'Arquivo pronto. Enviando o mesmo vídeo final para os downloads…');
           await waitForReviewPaint();
           downloadBlob(artifact.file, artifact.filename);
+          if (artifact.conversionNotice) showToast(artifact.conversionNotice, 6500);
           reviewModal.classList.remove('show');
         } catch (error) {
           console.error('Falha ao preparar ou salvar o vídeo:', error);
@@ -3152,59 +3493,6 @@
           isExportingVideo = false;
           setReviewProcessing(false);
           $('reviewSaveBtn').disabled = false;
-          $('reviewShareBtn').disabled = false;
-        }
-      }
-
-      async function shareReviewedVideo() {
-        if (isExportingVideo) return;
-        isExportingVideo = true;
-        $('reviewSaveBtn').disabled = true;
-        $('reviewShareBtn').disabled = true;
-        setReviewProcessing(true, 'Preparando o mesmo arquivo final usado em Salvar…');
-        $('reviewStatus').textContent = 'Aguarde enquanto preparamos o vídeo final.';
-        try {
-          const artifact = await prepareReviewedVideoArtifact();
-          $('reviewStatus').textContent = getReviewedArtifactStatus(artifact);
-
-          // Não aguarda animações antes de navigator.share: isso preserva melhor
-          // a ativação do toque exigida por alguns navegadores móveis.
-          let canShareFile = false;
-          if (navigator.share && typeof navigator.canShare === 'function') {
-            try { canShareFile = navigator.canShare({ files: [artifact.file] }); }
-            catch (capabilityError) { console.warn('O navegador não conseguiu validar o compartilhamento de arquivos:', capabilityError); }
-          }
-          if (canShareFile) {
-            setReviewProcessing(false);
-            $('reviewStatus').textContent = `Arquivo pronto (${artifact.extension.toUpperCase()}). Abrindo o menu de compartilhamento…`;
-            try {
-              await navigator.share({
-                files: [artifact.file],
-                title: 'Gravação — Teleprompter Natural',
-                text: 'Vídeo revisado com o Teleprompter Natural.'
-              });
-              reviewModal.classList.remove('show');
-              return;
-            } catch (shareError) {
-              if (shareError && shareError.name === 'AbortError') return;
-              console.warn('Compartilhamento nativo não foi concluído; será usado o mesmo arquivo no download:', shareError);
-            }
-          }
-
-          setReviewProcessing(true, 'Arquivo final pronto. Preparando o download para anexar manualmente…');
-          await waitForReviewPaint();
-          downloadBlob(artifact.file, artifact.filename);
-          reviewModal.classList.remove('show');
-          showToast('O compartilhamento direto não foi concluído. O mesmo arquivo final foi baixado para você anexar no WhatsApp ou YouTube.', 6000);
-        } catch (error) {
-          console.error('Falha ao preparar ou compartilhar o vídeo:', error);
-          $('reviewStatus').textContent = error.message || 'Não foi possível preparar o arquivo final.';
-          showToast(error.message || 'Não foi possível compartilhar o vídeo neste navegador.', 6000);
-        } finally {
-          isExportingVideo = false;
-          setReviewProcessing(false);
-          $('reviewSaveBtn').disabled = false;
-          $('reviewShareBtn').disabled = false;
         }
       }
 
@@ -3546,7 +3834,6 @@
         if (!hasNativeFullscreen() && isCssFullscreen()) exitFullscreenMode();
       });
       $('reviewSaveBtn').addEventListener('click', saveReviewedVideo);
-      $('reviewShareBtn').addEventListener('click', shareReviewedVideo);
       $('reviewDiscardBtn').addEventListener('click', discardReviewedVideo);
       $('reviewCloseBtn').addEventListener('click', () => {
         reviewVideo.pause();
