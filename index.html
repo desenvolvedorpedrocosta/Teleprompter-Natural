@@ -3009,7 +3009,7 @@
                 const destination = audioContext.createMediaStreamDestination();
                 source.connect(destination);
                 audioCaptureStream = destination.stream;
-                if (audioContext.state === 'suspended') await raceTask(audioContext.resume());
+                if (audioContext.state === 'suspended') await raceTask(waitForExportPromise(audioContext.resume(), 8000, 'O áudio não pôde ser iniciado para preparar o recorte. Tente salvar o vídeo completo, sem cortes.'));
               } catch (error) {
                 if (audioContext) { try { await audioContext.close(); } catch (_) {} audioContext = null; }
                 console.warn('Captura de áudio por Web Audio indisponível:', error);
@@ -3031,19 +3031,31 @@
           };
           recorder = createMediaRecorder(outputStream, preferredOptions);
           const chunks = [];
+          let rejectOutputBlob = null;
+          let recorderStopTimer = 0;
           const outputBlobPromise = new Promise((resolve, reject) => {
+            let settled = false;
+            const finish = (error, result) => {
+              if (settled) return;
+              settled = true;
+              if (recorderStopTimer) window.clearTimeout(recorderStopTimer);
+              recorderStopTimer = 0;
+              if (error) reject(error);
+              else resolve(result);
+            };
+            rejectOutputBlob = (error) => finish(error || new Error('Falha ao finalizar o vídeo recortado.'));
             recorder.addEventListener('dataavailable', (event) => {
               if (event.data && event.data.size) chunks.push(event.data);
             });
-            recorder.addEventListener('error', (event) => reject(event.error || new Error('Falha ao recodificar o trecho.')));
+            recorder.addEventListener('error', (event) => finish(event.error || new Error('Falha ao recodificar o trecho.')));
             recorder.addEventListener('stop', () => {
               if (exportTask && exportTask.cancelled) {
-                reject(createExportAbortError());
+                finish(createExportAbortError());
                 return;
               }
               const result = assembleRecordedVideoBlob(chunks.slice(), recorder);
-              if (!result.size) reject(new Error('O navegador não gerou dados para o vídeo recortado.'));
-              else resolve(result);
+              if (!result.size) finish(new Error('O navegador não gerou dados para o vídeo recortado.'));
+              else finish(null, result);
             }, { once: true });
           });
 
@@ -3051,10 +3063,18 @@
             if (recorder && recorder.state !== 'inactive') {
               try { recorder.stop(); } catch (error) { console.warn('Falha ao finalizar recorte:', error); }
             }
+            // Alguns navegadores móveis podem não entregar o evento stop do
+            // MediaRecorder após uma interrupção. Não deixe a exportação aguardar
+            // essa Promise indefinidamente.
+            if (!recorderStopTimer) {
+              recorderStopTimer = window.setTimeout(() => {
+                if (rejectOutputBlob) rejectOutputBlob(new Error('O navegador não concluiu a finalização do trecho recortado. Tente salvar o vídeo completo, sem cortes.'));
+              }, 10000);
+            }
           };
           // Também finaliza o trecho em um único Blob para preservar o contêiner.
           recorder.start();
-          await raceTask(temporaryVideo.play());
+          await raceTask(waitForExportPromise(temporaryVideo.play(), 15000, 'O navegador não iniciou a reprodução necessária para preparar o recorte.'));
 
           const drawAndCheck = () => {
             if (!recorder || recorder.state === 'inactive' || (exportTask && exportTask.cancelled)) return;
@@ -3085,13 +3105,14 @@
           return await raceTask(outputBlobPromise);
         } finally {
           if (safetyTimer) window.clearTimeout(safetyTimer);
+          if (recorderStopTimer) window.clearTimeout(recorderStopTimer);
           if (onTimeUpdate) temporaryVideo.removeEventListener('timeupdate', onTimeUpdate);
           if (animationId) cancelAnimationFrame(animationId);
           if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch (_) {} }
           if (canvasStream) canvasStream.getTracks().forEach((track) => track.stop());
           if (audioCaptureStream) audioCaptureStream.getTracks().forEach((track) => track.stop());
           if (mediaElementCaptureStream) mediaElementCaptureStream.getTracks().forEach((track) => track.stop());
-          if (audioContext) { try { await audioContext.close(); } catch (_) {} }
+          if (audioContext) { try { await waitForExportPromise(audioContext.close(), 3000, 'Tempo esgotado ao liberar o áudio temporário.'); } catch (closeError) { console.warn('Não foi possível encerrar imediatamente o áudio temporário:', closeError); } }
           temporaryVideo.pause();
           temporaryVideo.removeAttribute('src');
           temporaryVideo.load();
@@ -3153,7 +3174,33 @@
       }
 
       function waitForReviewPaint() {
-        return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return new Promise((resolve) => {
+          let finished = false;
+          let fallbackTimer = 0;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            if (fallbackTimer) window.clearTimeout(fallbackTimer);
+            resolve();
+          };
+          // O Safari pode suspender requestAnimationFrame durante mudanças
+          // de estado do modal. O fallback garante que o salvamento prossiga.
+          fallbackTimer = window.setTimeout(finish, 500);
+          try { requestAnimationFrame(() => requestAnimationFrame(finish)); }
+          catch (_) { finish(); }
+        });
+      }
+
+      function waitForExportPromise(promise, timeoutMs, message) {
+        let timer = 0;
+        return Promise.race([
+          Promise.resolve(promise),
+          new Promise((resolve, reject) => {
+            timer = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+          })
+        ]).finally(() => {
+          if (timer) window.clearTimeout(timer);
+        });
       }
 
       async function getReviewedVideoBlob(exportTask = null) {
@@ -3181,11 +3228,30 @@
         if (!blob || !blob.size) throw new Error('O navegador não gerou um arquivo de vídeo válido.');
         const isOriginalWithoutTrim = blob === lastRecordingBlob && trimStartSeconds <= 0.05 &&
           (trimEndSeconds <= 0 || trimEndSeconds >= reviewDurationSeconds - 0.05);
-        blob = await raceExportTask(exportTask, correctBlobMimeFromContainer(blob));
 
-        // O arquivo original já foi inspecionado ao finalizar a gravação. Sem recorte,
-        // reutilizamos diretamente seus bytes e não reabrimos/reproduzimos o vídeo.
+        // O arquivo original já teve o contêiner identificado/corrigido quando a
+        // gravação foi finalizada. Repetir Blob.arrayBuffer() aqui era redundante
+        // e podia deixar o Safari aguardando indefinidamente durante o salvamento.
+        // Só fazemos uma nova leitura quando existe um arquivo recortado.
         if (!isOriginalWithoutTrim) {
+          let mimeCheckTimer = 0;
+          const mimeCheck = correctBlobMimeFromContainer(blob);
+          const mimeCheckTimeout = new Promise((resolve, reject) => {
+            mimeCheckTimer = window.setTimeout(() => {
+              if (getVideoExtension(blob)) {
+                lastRecordingFormatDiagnostic = 'A conferência adicional do contêiner demorou além do esperado; foi mantido o formato informado pelo gravador.';
+                resolve(blob);
+              } else {
+                reject(new Error('O navegador demorou para identificar o formato do vídeo recortado. Tente novamente ou salve o vídeo completo, sem cortes.'));
+              }
+            }, 4000);
+          });
+          try {
+            blob = await raceExportTask(exportTask, Promise.race([mimeCheck, mimeCheckTimeout]));
+          } finally {
+            if (mimeCheckTimer) window.clearTimeout(mimeCheckTimer);
+          }
+
           const outputInspection = await raceExportTask(exportTask, inspectVideoBlobDuration(blob, 12000));
           const expectedOutputDuration = Math.max(0, trimEndSeconds - trimStartSeconds);
           if (outputInspection.duration > 0 && expectedOutputDuration > 0) {
