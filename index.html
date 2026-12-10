@@ -387,8 +387,13 @@
     .review-video-wrap { overflow: hidden; border: 1px solid rgba(183,207,226,.16); border-radius: 13px; background: #05080c; }
     .review-processing { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; padding: 24px; border-radius: inherit; background: rgba(5,10,16,.88); backdrop-filter: blur(7px); text-align: center; }
     .review-processing.show { display: flex; }
-    .review-processing-card { display: grid; justify-items: center; gap: 12px; max-width: 280px; color: #edf7f5; font-size: 13px; font-weight: 750; line-height: 1.5; }
+    .review-processing-card { display: grid; justify-items: center; gap: 12px; width: min(100%, 280px); max-width: 280px; color: #edf7f5; font-size: 13px; font-weight: 750; line-height: 1.5; }
     .review-processing-spinner { width: 34px; height: 34px; border: 3px solid rgba(120,213,194,.2); border-top-color: var(--accent); border-radius: 50%; animation: review-spin .8s linear infinite; }
+    .review-progress { display: grid; gap: 6px; width: 100%; margin-top: 1px; }
+    .review-progress-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: rgba(237,247,245,.78); font-size: 11px; font-weight: 650; }
+    .review-progress-meta strong { color: #edf7f5; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .review-progress-track { width: 100%; height: 7px; overflow: hidden; border-radius: 999px; background: rgba(120,213,194,.18); }
+    .review-progress-fill { display: block; width: 0%; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
     .review-cancel-export { min-height: 36px; margin-top: 5px; padding: 0 14px; border-color: rgba(250,119,119,.38); color: #ffe4e4; background: rgba(166,48,48,.22); }
     .review-cancel-export:hover { background: rgba(166,48,48,.38); }
     .review-cancel-export[hidden] { display: none !important; }
@@ -1136,7 +1141,7 @@
 
   <div class="modal-backdrop" id="reviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
     <div class="modal review-modal">
-      <div class="review-processing" id="reviewProcessing" aria-live="polite" aria-hidden="true"><div class="review-processing-card"><span class="review-processing-spinner" aria-hidden="true"></span><span id="reviewProcessingText">Preparando seu vídeo…</span><button class="secondary-btn review-cancel-export" id="reviewCancelExportBtn" type="button" hidden>Cancelar salvamento</button></div></div>
+      <div class="review-processing" id="reviewProcessing" aria-live="polite" aria-hidden="true"><div class="review-processing-card"><span class="review-processing-spinner" aria-hidden="true"></span><span id="reviewProcessingText">Preparando seu vídeo…</span><div class="review-progress" id="reviewProgressWrap"><div class="review-progress-meta"><span>Progresso da preparação</span><strong id="reviewProgressValue">0%</strong></div><div class="review-progress-track" id="reviewProgressTrack" role="progressbar" aria-label="Progresso do salvamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="review-progress-fill" id="reviewProgressFill"></span></div></div><button class="secondary-btn review-cancel-export" id="reviewCancelExportBtn" type="button" hidden>Cancelar salvamento</button></div></div>
       <div class="modal-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></div>
       <h3 id="reviewModalTitle">Revise sua gravação</h3>
       <p>Assista ao vídeo e ajuste o início e o fim antes de salvar ou compartilhar.</p>
@@ -2944,7 +2949,7 @@
         });
       }
 
-      async function createTrimmedVideoBlob(startSeconds, endSeconds, exportTask = null) {
+      async function createTrimmedVideoBlob(startSeconds, endSeconds, exportTask = null, onProgress = null) {
         if (!lastRecordingBlob || !lastRecordingBlob.size) throw new Error('Não há vídeo gravado para recortar.');
         const duration = reviewDurationSeconds || endSeconds;
         if (startSeconds <= 0.05 && endSeconds >= duration - 0.05) return lastRecordingBlob;
@@ -2969,10 +2974,15 @@
         let recorder = null;
         let animationId = 0;
         let safetyTimer = 0;
+        let progressTimer = 0;
         let onTimeUpdate = null;
 
         const raceTask = (promise) => raceExportTask(exportTask, promise);
+        const reportProgress = (percent, message) => {
+          if (typeof onProgress === 'function') onProgress(percent, message);
+        };
         try {
+          reportProgress(8, 'Preparando o trecho selecionado…');
           await raceTask(waitForMediaEvent(temporaryVideo, 'loadedmetadata', 15000));
           const sourceDuration = Number.isFinite(temporaryVideo.duration) ? temporaryVideo.duration : reviewDurationSeconds;
           const safeStart = Math.max(0, Math.min(startSeconds, sourceDuration));
@@ -3073,12 +3083,25 @@
             }
           };
           // Também finaliza o trecho em um único Blob para preservar o contêiner.
-          recorder.start();
+          // O WebKit pode parar de atualizar a trilha de vídeo quando o MediaRecorder
+          // é iniciado sem timeslice. Isso também afeta o gravador temporário do recorte:
+          // o áudio continua, mas os quadros ficam congelados. Blocos periódicos evitam
+          // esse defeito e são remontados, em ordem, no evento stop.
+          recorder.start(1000);
           await raceTask(waitForExportPromise(temporaryVideo.play(), 15000, 'O navegador não iniciou a reprodução necessária para preparar o recorte.'));
+          reportProgress(10, 'Gerando o vídeo final…');
+
+          const updateExportProgress = () => {
+            const rangeDuration = Math.max(0.1, safeEnd - safeStart);
+            const fraction = Math.max(0, Math.min(1, (temporaryVideo.currentTime - safeStart) / rangeDuration));
+            reportProgress(10 + fraction * 76, 'Gerando o vídeo final…');
+          };
+          progressTimer = window.setInterval(updateExportProgress, 250);
 
           const drawAndCheck = () => {
             if (!recorder || recorder.state === 'inactive' || (exportTask && exportTask.cancelled)) return;
             try { context.drawImage(temporaryVideo, 0, 0, width, height); } catch (error) { /* frame indisponível durante transição */ }
+            updateExportProgress();
             if (temporaryVideo.currentTime >= safeEnd || temporaryVideo.ended) {
               temporaryVideo.pause();
               stopRecorder();
@@ -3087,6 +3110,7 @@
             animationId = requestAnimationFrame(drawAndCheck);
           };
           onTimeUpdate = () => {
+            updateExportProgress();
             if (temporaryVideo.currentTime >= safeEnd) {
               temporaryVideo.pause();
               stopRecorder();
@@ -3102,9 +3126,12 @@
               stopRecorder();
             }
           }, Math.max(15000, (safeEnd - safeStart) * 3000 + 8000));
-          return await raceTask(outputBlobPromise);
+          const exportedBlob = await raceTask(outputBlobPromise);
+          reportProgress(88, 'Trecho gerado. Conferindo o arquivo…');
+          return exportedBlob;
         } finally {
           if (safetyTimer) window.clearTimeout(safetyTimer);
+          if (progressTimer) window.clearInterval(progressTimer);
           if (recorderStopTimer) window.clearTimeout(recorderStopTimer);
           if (onTimeUpdate) temporaryVideo.removeEventListener('timeupdate', onTimeUpdate);
           if (animationId) cancelAnimationFrame(animationId);
@@ -3157,11 +3184,23 @@
         $('reviewProcessingText').textContent = 'Cancelando e limpando o processamento…';
       }
 
+      function setReviewProcessingProgress(percent, message = '') {
+        const safePercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+        const value = $('reviewProgressValue');
+        const fill = $('reviewProgressFill');
+        const track = $('reviewProgressTrack');
+        if (value) value.textContent = `${safePercent}%`;
+        if (fill) fill.style.width = `${safePercent}%`;
+        if (track) track.setAttribute('aria-valuenow', String(safePercent));
+        if (message) $('reviewProcessingText').textContent = message;
+      }
+
       function setReviewProcessing(active, message = 'Preparando seu vídeo…', cancellable = false) {
         const overlay = $('reviewProcessing');
         overlay.classList.toggle('show', !!active);
         overlay.setAttribute('aria-hidden', active ? 'false' : 'true');
         $('reviewProcessingText').textContent = message;
+        if (!active) setReviewProcessingProgress(0);
         const cancelButton = $('reviewCancelExportBtn');
         if (cancelButton) {
           cancelButton.hidden = !active || !cancellable;
@@ -3203,28 +3242,35 @@
         });
       }
 
-      async function getReviewedVideoBlob(exportTask = null) {
+      async function getReviewedVideoBlob(exportTask = null, onProgress = null) {
         const duration = reviewDurationSeconds;
         if (!lastRecordingBlob || !lastRecordingBlob.size) throw new Error('O vídeo original não está disponível.');
-        if (!(duration > 0)) return lastRecordingBlob;
+        if (!(duration > 0)) {
+          if (typeof onProgress === 'function') onProgress(72, 'Preparando o arquivo original…');
+          return lastRecordingBlob;
+        }
         const needsTrim = trimStartSeconds > 0.05 || trimEndSeconds < duration - 0.05;
-        if (!needsTrim) return lastRecordingBlob;
+        if (!needsTrim) {
+          if (typeof onProgress === 'function') onProgress(72, 'Vídeo original pronto. Finalizando o arquivo…');
+          return lastRecordingBlob;
+        }
         const rangeKey = `${trimStartSeconds.toFixed(2)}:${trimEndSeconds.toFixed(2)}`;
         if (finalTrimmedBlob && finalTrimmedRangeKey === rangeKey) return finalTrimmedBlob;
         $('reviewStatus').textContent = 'Gerando somente o trecho selecionado…';
-        const trimmed = await raceExportTask(exportTask, createTrimmedVideoBlob(trimStartSeconds, trimEndSeconds, exportTask));
+        const trimmed = await raceExportTask(exportTask, createTrimmedVideoBlob(trimStartSeconds, trimEndSeconds, exportTask, onProgress));
         if (exportTask && exportTask.cancelled) throw createExportAbortError();
         finalTrimmedBlob = trimmed;
         finalTrimmedRangeKey = rangeKey;
         return finalTrimmedBlob;
       }
 
-      async function prepareReviewedVideoArtifact(exportTask = null) {
+      async function prepareReviewedVideoArtifact(exportTask = null, onProgress = null) {
         const rangeKey = `${trimStartSeconds.toFixed(2)}:${trimEndSeconds.toFixed(2)}`;
         if (preparedReviewedArtifact && preparedReviewedSourceBlob === lastRecordingBlob && preparedReviewedRangeKey === rangeKey) {
+          if (typeof onProgress === 'function') onProgress(98, 'Arquivo já preparado. Concluindo…');
           return preparedReviewedArtifact;
         }
-        let blob = await raceExportTask(exportTask, getReviewedVideoBlob(exportTask));
+        let blob = await raceExportTask(exportTask, getReviewedVideoBlob(exportTask, onProgress));
         if (!blob || !blob.size) throw new Error('O navegador não gerou um arquivo de vídeo válido.');
         const isOriginalWithoutTrim = blob === lastRecordingBlob && trimStartSeconds <= 0.05 &&
           (trimEndSeconds <= 0 || trimEndSeconds >= reviewDurationSeconds - 0.05);
@@ -3234,6 +3280,7 @@
         // e podia deixar o Safari aguardando indefinidamente durante o salvamento.
         // Só fazemos uma nova leitura quando existe um arquivo recortado.
         if (!isOriginalWithoutTrim) {
+          if (typeof onProgress === 'function') onProgress(90, 'Conferindo o formato do vídeo…');
           let mimeCheckTimer = 0;
           const mimeCheck = correctBlobMimeFromContainer(blob);
           const mimeCheckTimeout = new Promise((resolve, reject) => {
@@ -3252,6 +3299,7 @@
             if (mimeCheckTimer) window.clearTimeout(mimeCheckTimer);
           }
 
+          if (typeof onProgress === 'function') onProgress(94, 'Verificando a duração do arquivo…');
           const outputInspection = await raceExportTask(exportTask, inspectVideoBlobDuration(blob, 12000));
           const expectedOutputDuration = Math.max(0, trimEndSeconds - trimStartSeconds);
           if (outputInspection.duration > 0 && expectedOutputDuration > 0) {
@@ -3267,12 +3315,14 @@
         if (!extension || !mimeType || !mimeType.startsWith('video/')) {
           throw new Error('O navegador não informou um contêiner de vídeo reconhecido. O arquivo não será rotulado como MP4 ou WebM por suposição. Tente gravar em outro navegador/dispositivo com suporte nativo a vídeo.');
         }
+        if (typeof onProgress === 'function') onProgress(97, 'Montando o arquivo para download…');
         const filename = getVideoFilename(blob);
         const file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
         if (file.size !== blob.size) throw new Error('O arquivo preparado não corresponde ao tamanho da gravação original.');
         preparedReviewedArtifact = { blob, file, filename, mimeType, extension };
         preparedReviewedSourceBlob = lastRecordingBlob;
         preparedReviewedRangeKey = rangeKey;
+        if (typeof onProgress === 'function') onProgress(99, 'Arquivo pronto. Preparando o salvamento…');
         return preparedReviewedArtifact;
       }
 
@@ -3292,13 +3342,16 @@
         $('reviewSaveBtn').disabled = true;
         $('reviewShareBtn').disabled = true;
         setReviewProcessing(true, 'Preparando o arquivo final para salvar…', true);
+        setReviewProcessingProgress(0);
         $('reviewStatus').textContent = 'Aguarde enquanto preparamos o arquivo final.';
         try {
           await raceExportTask(exportTask, waitForReviewPaint());
-          const artifact = await prepareReviewedVideoArtifact(exportTask);
+          setReviewProcessingProgress(5, 'Conferindo a gravação…');
+          const artifact = await prepareReviewedVideoArtifact(exportTask, setReviewProcessingProgress);
           if (exportTask.cancelled) throw createExportAbortError();
           $('reviewStatus').textContent = getReviewedArtifactStatus(artifact);
-          setReviewProcessing(true, 'Arquivo pronto. Enviando o mesmo vídeo final para os downloads…', true);
+          setReviewProcessing(true, 'Arquivo pronto. Iniciando o salvamento…', true);
+          setReviewProcessingProgress(100, 'Arquivo pronto. Iniciando o salvamento…');
           await raceExportTask(exportTask, waitForReviewPaint());
           if (exportTask.cancelled) throw createExportAbortError();
           setReviewProcessing(false);
@@ -3331,10 +3384,12 @@
         $('reviewSaveBtn').disabled = true;
         $('reviewShareBtn').disabled = true;
         setReviewProcessing(true, 'Preparando o mesmo arquivo final usado em Salvar…', true);
+        setReviewProcessingProgress(0);
         $('reviewStatus').textContent = 'Aguarde enquanto preparamos o vídeo final.';
         try {
           await raceExportTask(exportTask, waitForReviewPaint());
-          const artifact = await prepareReviewedVideoArtifact(exportTask);
+          setReviewProcessingProgress(5, 'Conferindo a gravação…');
+          const artifact = await prepareReviewedVideoArtifact(exportTask, setReviewProcessingProgress);
           if (exportTask.cancelled) throw createExportAbortError();
           $('reviewStatus').textContent = getReviewedArtifactStatus(artifact);
 
@@ -3363,6 +3418,7 @@
           }
 
           setReviewProcessing(true, 'Arquivo final pronto. Preparando o download para anexar manualmente…', true);
+          setReviewProcessingProgress(100, 'Arquivo pronto. Iniciando o download…');
           await raceExportTask(exportTask, waitForReviewPaint());
           if (exportTask.cancelled) throw createExportAbortError();
           setReviewProcessing(false);
