@@ -2626,7 +2626,13 @@
       function beginRecordingNow() {
         if (isRecording || isFinalizingRecording || !mediaStream) return;
         try {
-          const options = { videoBitsPerSecond: $('qualitySelect').value === '1080' ? 4500000 : 2500000, audioBitsPerSecond: 128000 };
+          const options = {
+            videoBitsPerSecond: $('qualitySelect').value === '1080' ? 4500000 : 2500000,
+            audioBitsPerSecond: 128000,
+            // Alinha os quadros-chave aos blocos de 1 s do start(1000).
+            // No muxer MP4 do Chromium, a liberação de cada bloco depende de um IDR.
+            videoKeyFrameIntervalDuration: 1000
+          };
           const previousRecordingDurationSeconds = lastRecordingDurationSeconds;
           const previousRecordingFormatDiagnostic = lastRecordingFormatDiagnostic;
           const previousRecordingDurationDiagnostic = lastRecordingDurationDiagnostic;
@@ -3037,7 +3043,9 @@
           ]);
           const preferredOptions = {
             videoBitsPerSecond: Math.max(2500000, Math.min(6500000, width * height * 2.2)),
-            audioBitsPerSecond: 128000
+            audioBitsPerSecond: 128000,
+            // O recortador também usa start(1000); mantenha os IDRs alinhados.
+            videoKeyFrameIntervalDuration: 1000
           };
           recorder = createMediaRecorder(outputStream, preferredOptions);
           const chunks = [];
@@ -3279,6 +3287,29 @@
         // gravação foi finalizada. Repetir Blob.arrayBuffer() aqui era redundante
         // e podia deixar o Safari aguardando indefinidamente durante o salvamento.
         // Só fazemos uma nova leitura quando existe um arquivo recortado.
+        if (isOriginalWithoutTrim && isAndroidDevice()) {
+          // No Android, confirme novamente os metadados do Blob original antes
+          // de entregá-lo ao download/compartilhamento. Isso evita enviar um
+          // contêiner que o próprio navegador já identifica como curto.
+          if (typeof onProgress === 'function') onProgress(90, 'Conferindo a duração e a integridade do vídeo…');
+          const originalInspection = await raceExportTask(exportTask, inspectVideoBlobDuration(blob, 15000));
+          const expectedOriginalDuration = Math.max(
+            Number(lastRecordingDurationSeconds) || 0,
+            Number(reviewDurationSeconds) || 0
+          );
+          if (!originalInspection.unavailable && (originalInspection.videoWidth <= 0 || originalInspection.videoHeight <= 0)) {
+            throw new Error('O navegador não confirmou uma faixa de imagem válida no arquivo final. A gravação original continua disponível para nova tentativa.');
+          }
+          if (originalInspection.duration > 0 && expectedOriginalDuration > 0) {
+            const durationDifference = Math.abs(originalInspection.duration - expectedOriginalDuration);
+            if (durationDifference > Math.max(2.5, expectedOriginalDuration * 0.06)) {
+              throw new Error(`A verificação final encontrou ${formatVideoTime(originalInspection.duration)} no arquivo, mas a gravação registrou ${formatVideoTime(expectedOriginalDuration)}. O download foi bloqueado para não entregar um vídeo incompleto.`);
+            }
+          } else if (originalInspection.unavailable) {
+            lastRecordingIntegrityDiagnostic = [lastRecordingIntegrityDiagnostic, 'O navegador não conseguiu reler os metadados finais; o arquivo passou pela conferência feita ao encerrar a gravação.'].filter(Boolean).join(' ');
+          }
+        }
+
         if (!isOriginalWithoutTrim) {
           if (typeof onProgress === 'function') onProgress(90, 'Conferindo o formato do vídeo…');
           let mimeCheckTimer = 0;
@@ -3326,6 +3357,55 @@
         return preparedReviewedArtifact;
       }
 
+      function isAndroidDevice() {
+        const userAgent = String(navigator.userAgent || '');
+        const platform = navigator.userAgentData && navigator.userAgentData.platform
+          ? String(navigator.userAgentData.platform)
+          : '';
+        return /android/i.test(userAgent) || /^android$/i.test(platform);
+      }
+
+      function requestAndroidSaveDestination(blob) {
+        // showSaveFilePicker existe no Chrome para Android 132+ e em alguns
+        // navegadores Chromium. Nos demais navegadores, o fluxo de Downloads
+        // continua sendo o fallback padrão, sem tentar APIs não suportadas.
+        if (!isAndroidDevice() || typeof window.showSaveFilePicker !== 'function') return null;
+        const extension = getVideoExtension(blob);
+        const mimeType = normalizeVideoMimeType(blob && blob.type);
+        if (!extension || !mimeType || !mimeType.startsWith('video/')) return null;
+        return window.showSaveFilePicker({
+          suggestedName: getVideoFilename(blob),
+          startIn: 'downloads',
+          types: [{
+            description: 'Arquivo de vídeo',
+            accept: { [mimeType]: [`.${extension}`] }
+          }]
+        });
+      }
+
+      async function writeCompleteVideoFile(fileHandle, file) {
+        if (!fileHandle || !file || !file.size) throw new Error('O arquivo final não está disponível para gravação.');
+        const writable = await fileHandle.createWritable();
+        let closed = false;
+        try {
+          await writable.write(file);
+          await writable.close();
+          closed = true;
+        } catch (error) {
+          if (!closed && writable && typeof writable.abort === 'function') {
+            try { await writable.abort(); } catch (_) {}
+          }
+          throw error;
+        }
+        // Confirma que o sistema de arquivos recebeu todos os bytes antes de
+        // fechar a revisão e informar que o salvamento terminou.
+        const savedFile = await fileHandle.getFile();
+        if (!savedFile || savedFile.size !== file.size) {
+          throw new Error('O destino escolhido não confirmou o tamanho integral do vídeo. O download alternativo será disponibilizado.');
+        }
+        return savedFile;
+      }
+
       function getReviewedArtifactStatus(artifact) {
         const length = Math.max(0, trimEndSeconds - trimStartSeconds);
         const durationLabel = formatVideoTime(length || reviewDurationSeconds);
@@ -3344,19 +3424,57 @@
         setReviewProcessing(true, 'Preparando o arquivo final para salvar…', true);
         setReviewProcessingProgress(0);
         $('reviewStatus').textContent = 'Aguarde enquanto preparamos o arquivo final.';
+
+        // Precisa ser solicitado no mesmo gesto do toque, antes do primeiro
+        // await, para que o Chrome Android possa abrir o seletor de destino.
+        let saveDestinationPromise = null;
         try {
+          saveDestinationPromise = requestAndroidSaveDestination(finalTrimmedBlob || lastRecordingBlob);
+        } catch (pickerError) {
+          saveDestinationPromise = Promise.reject(pickerError);
+        }
+
+        try {
+          let saveHandle = null;
+          if (saveDestinationPromise) {
+            try {
+              saveHandle = await raceExportTask(exportTask, saveDestinationPromise);
+            } catch (pickerError) {
+              if (pickerError && pickerError.name === 'AbortError') throw pickerError;
+              console.warn('O seletor de destino não ficou disponível; usando os Downloads do navegador:', pickerError);
+              showToast('O seletor de destino não está disponível neste navegador. O vídeo será enviado aos Downloads.', 4500);
+            }
+          }
           await raceExportTask(exportTask, waitForReviewPaint());
           setReviewProcessingProgress(5, 'Conferindo a gravação…');
           const artifact = await prepareReviewedVideoArtifact(exportTask, setReviewProcessingProgress);
           if (exportTask.cancelled) throw createExportAbortError();
           $('reviewStatus').textContent = getReviewedArtifactStatus(artifact);
-          setReviewProcessing(true, 'Arquivo pronto. Iniciando o salvamento…', true);
-          setReviewProcessingProgress(100, 'Arquivo pronto. Iniciando o salvamento…');
+          setReviewProcessing(true, saveHandle ? 'Arquivo pronto. Gravando no destino escolhido…' : 'Arquivo pronto. Iniciando o salvamento…', !!saveHandle);
+          setReviewProcessingProgress(99, saveHandle ? 'Gravando e conferindo o arquivo no dispositivo…' : 'Arquivo pronto. Iniciando o salvamento…');
           await raceExportTask(exportTask, waitForReviewPaint());
           if (exportTask.cancelled) throw createExportAbortError();
-          setReviewProcessing(false);
-          downloadBlob(artifact.file, artifact.filename);
-          reviewModal.classList.remove('show');
+
+          if (saveHandle) {
+            try {
+              await writeCompleteVideoFile(saveHandle, artifact.file);
+              setReviewProcessingProgress(100, 'Vídeo salvo e conferido no dispositivo.');
+              setReviewProcessing(false);
+              reviewModal.classList.remove('show');
+              showToast(`Vídeo completo salvo em “${saveHandle.name || 'Downloads'}”. Você já pode movê-lo ou compartilhá-lo pelo aplicativo Arquivos.`, 6500);
+            } catch (writeError) {
+              console.warn('Não foi possível concluir a gravação no destino escolhido; usando o download do navegador:', writeError);
+              setReviewProcessing(false);
+              downloadBlob(artifact.file, artifact.filename);
+              reviewModal.classList.remove('show');
+              showToast('O destino escolhido não confirmou o salvamento. O arquivo completo foi enviado aos Downloads do navegador como alternativa.', 6500);
+            }
+          } else {
+            setReviewProcessingProgress(100, 'Arquivo pronto. Iniciando o download…');
+            setReviewProcessing(false);
+            downloadBlob(artifact.file, artifact.filename);
+            reviewModal.classList.remove('show');
+          }
         } catch (error) {
           if (error && error.name === 'AbortError') {
             $('reviewStatus').textContent = 'Salvamento cancelado. A gravação original continua disponível na revisão.';
