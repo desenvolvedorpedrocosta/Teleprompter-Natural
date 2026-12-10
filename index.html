@@ -2821,9 +2821,11 @@
               accepted: !rejectionReason
             });
           }, { once: true });
-          // Mantém a sessão em um único fluxo contínuo; não solicita fragmentação
-          // manual de dados intermediários, evitando concatenação de segmentos em celulares.
-          recordingRecorder.start();
+          // Safari/WebKit pode congelar os quadros de vídeo em gravações MP4
+          // iniciadas sem timeslice, embora o áudio continue. Solicitar blocos
+          // regulares de 1 segundo mantém a trilha de vídeo avançando; os blocos
+          // são reunidos em ordem no evento stop antes de montar o arquivo final.
+          recordingRecorder.start(1000);
           isRecording = true;
           isRecordingPaused = false;
           updateReviewLastButton();
