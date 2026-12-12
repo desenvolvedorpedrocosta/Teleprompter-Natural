@@ -148,6 +148,10 @@
       letter-spacing: -.022em; text-align: center; text-wrap: pretty; text-shadow: 0 2px 15px rgba(0,0,0,.65);
       transform-origin: center center;
     }
+    .stage.text-position-left .script-content { margin-left: 3%; margin-right: auto; }
+    .stage.text-position-right .script-content { margin-left: auto; margin-right: 3%; }
+    .stage.text-position-left .reading-guide { left: 3%; right: auto; transform: none; }
+    .stage.text-position-right .reading-guide { left: auto; right: 3%; transform: none; }
     .script-content p { margin: 0 0 .82em; }
     .script-content p:empty { min-height: .85em; }
     .script-content strong { color: #fff; font-weight: 850; }
@@ -806,6 +810,10 @@
     .recording-width-control > label { color: #9eafbf; font-size: 9px; white-space: nowrap; }
     .recording-width-control input[type="range"] { width: clamp(68px, 17vw, 112px); min-width: 58px; margin: 0; accent-color: var(--accent); }
     .recording-width-control output { min-width: 35px; color: var(--accent); font-size: 10px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+    .recording-position-control { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid rgba(255,255,255,.11); border-radius: 10px; color: #cbd8e2; background: rgba(255,255,255,.045); }
+    .recording-position-control > span { color: #9eafbf; font-size: 9px; white-space: nowrap; }
+    .recording-position-btn { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; padding: 0; border: 1px solid rgba(255,255,255,.13); border-radius: 7px; color: #d5e0e9; background: rgba(255,255,255,.055); font-size: 14px; font-weight: 800; line-height: 1; }
+    .recording-position-btn.active { border-color: rgba(120,213,194,.72); color: #061512; background: var(--accent); box-shadow: 0 0 0 2px rgba(120,213,194,.13); }
     .recording-pause-btn { min-height: 36px; padding: 0 11px; white-space: nowrap; }
     #reviewLastBtn[hidden] { display: none !important; }
     .recording-pause-btn:disabled { opacity: .55; cursor: default; }
@@ -1033,6 +1041,12 @@
                 <input type="range" id="recordWidthRange" min="42" max="94" step="1" value="72" aria-label="Largura do texto durante a gravação">
                 <output id="recordWidthValue">72%</output>
               </div>
+              <div class="recording-position-control" role="group" aria-label="Posição horizontal do texto durante a gravação">
+                <span>Texto</span>
+                <button class="recording-position-btn" type="button" data-text-position="left" aria-label="Mover texto para a esquerda" title="Esquerda">←</button>
+                <button class="recording-position-btn" type="button" data-text-position="center" aria-label="Centralizar texto" title="Centro">•</button>
+                <button class="recording-position-btn" type="button" data-text-position="right" aria-label="Mover texto para a direita" title="Direita">→</button>
+              </div>
               <button class="secondary-btn recording-pause-btn" id="recordPauseBtn" type="button" disabled>
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg> Pausar gravação
               </button>
@@ -1101,6 +1115,14 @@
             <div class="setting">
               <div class="setting-head"><label for="widthRange">Largura do texto</label><output id="widthValue">72%</output></div>
               <input type="range" id="widthRange" min="42" max="94" step="1" value="72">
+            </div>
+            <div class="setting">
+              <div class="setting-head"><label for="horizontalPositionSelect">Posição horizontal</label></div>
+              <select id="horizontalPositionSelect" aria-label="Posição horizontal do texto">
+                <option value="left">Esquerda</option>
+                <option value="center" selected>Centro</option>
+                <option value="right">Direita</option>
+              </select>
             </div>
             <div class="setting">
               <div class="setting-head"><label for="positionRange">Altura da leitura</label><output id="positionValue">30%</output></div>
@@ -1276,11 +1298,15 @@
       const downloadObjectUrls = new Set();
       let isFinalizingRecording = false;
       let lastRecordingIntegrityDiagnostic = '';
+      // O vídeo permanece apenas em memória até ser salvo/compartilhado.
+      // A flag permite avisar antes de recarregar e perder esse Blob da sessão.
+      let hasUnsavedRecording = false;
 
       const defaults = {
         speed: NATURAL_SPEED,
         fontSize: 38,
         width: 72,
+        horizontalPosition: 'center',
         position: 30,
         highlight: '#f4d06f',
         mirror: false,
@@ -1962,6 +1988,16 @@
         stage.style.setProperty('--read-offset', `${offset}px`);
         stage.style.setProperty('--column-width', `${$('widthRange').value}%`);
         scriptContent.style.setProperty('--column-width', `${$('widthRange').value}%`);
+        const horizontalPosition = ['left', 'center', 'right'].includes($('horizontalPositionSelect').value)
+          ? $('horizontalPositionSelect').value
+          : 'center';
+        stage.classList.remove('text-position-left', 'text-position-center', 'text-position-right');
+        stage.classList.add(`text-position-${horizontalPosition}`);
+        document.querySelectorAll('[data-text-position]').forEach((button) => {
+          const active = button.dataset.textPosition === horizontalPosition;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
       }
 
       function applySettings(settings) {
@@ -1969,6 +2005,9 @@
         $('speedRange').value = merged.speed;
         $('fontRange').value = merged.fontSize;
         $('widthRange').value = merged.width;
+        $('horizontalPositionSelect').value = ['left', 'center', 'right'].includes(merged.horizontalPosition)
+          ? merged.horizontalPosition
+          : 'center';
         $('positionRange').value = merged.position;
         $('highlightColor').value = merged.highlight;
         $('mirrorToggle').checked = Boolean(merged.mirror);
@@ -1982,6 +2021,7 @@
           speed: Number($('speedRange').value),
           fontSize: Number($('fontRange').value),
           width: Number($('widthRange').value),
+          horizontalPosition: $('horizontalPositionSelect').value,
           position: Number($('positionRange').value),
           highlight: $('highlightColor').value,
           mirror: $('mirrorToggle').checked,
@@ -2142,16 +2182,19 @@
       function getSupportedMimeTypes() {
         if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return [];
 
-        // MP4 vem primeiro; alguns navegadores anunciam suporte, mas podem
-        // recusar a criação do gravador. startRecording também tenta os fallbacks.
+        // Prioriza WebM VP8/Opus quando disponível. O MP4 emitido pelo
+        // MediaRecorder em Chromium/WebKit pode ser fragmented MP4 com campos
+        // globais de duração zerados; alguns players externos o exibem como
+        // clipe de poucos segundos. WebM evita essa incompatibilidade de fMP4.
+        // Safari 18.4+ também grava WebM; versões antigas continuam no fallback MP4.
         const preferredTypes = [
+          'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp9,opus',
+          'video/webm',
           'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
           'video/mp4;codecs=h264,aac',
           'video/mp4;codecs=avc1',
-          'video/mp4',
-          'video/webm;codecs=vp9,opus',
-          'video/webm;codecs=vp8,opus',
-          'video/webm'
+          'video/mp4'
         ];
 
         return preferredTypes.filter((type) => {
@@ -2186,6 +2229,204 @@
         } catch (error) {
           throw lastError || error;
         }
+      }
+
+      function readEbmlVint(bytes, offset, isIdentifier = false) {
+        if (!bytes || offset < 0 || offset >= bytes.length) return null;
+        const first = bytes[offset];
+        let marker = 0x80;
+        let length = 1;
+        while (length <= 8 && !(first & marker)) { marker >>= 1; length += 1; }
+        if (length > 8 || offset + length > bytes.length) return null;
+        let value = isIdentifier ? first : (first & (marker - 1));
+        for (let i = 1; i < length; i += 1) value = value * 256 + bytes[offset + i];
+        const unknown = !isIdentifier && (first & (marker - 1)) === (marker - 1) &&
+          bytes.slice(offset + 1, offset + length).every((byte) => byte === 0xFF);
+        return { length, value, unknown };
+      }
+
+      function encodeEbmlSize(size, preferredLength = 1) {
+        if (!Number.isSafeInteger(size) || size < 0) return null;
+        for (let length = Math.max(1, preferredLength); length <= 8; length += 1) {
+          const maxValue = Math.pow(2, 7 * length) - 2;
+          if (size > maxValue) continue;
+          const bytes = new Uint8Array(length);
+          let remainder = size;
+          for (let i = length - 1; i >= 0; i -= 1) {
+            bytes[i] = remainder % 256;
+            remainder = Math.floor(remainder / 256);
+          }
+          bytes[0] |= 1 << (8 - length);
+          return bytes;
+        }
+        return null;
+      }
+
+      function byteSequenceExists(bytes, sequence) {
+        if (!bytes || !sequence || !sequence.length || bytes.length < sequence.length) return false;
+        outer: for (let i = 0; i <= bytes.length - sequence.length; i += 1) {
+          for (let j = 0; j < sequence.length; j += 1) {
+            if (bytes[i + j] !== sequence[j]) continue outer;
+          }
+          return true;
+        }
+        return false;
+      }
+
+      async function fixWebmDurationMetadata(blob, durationMs) {
+        if (!blob || getVideoExtension(blob) !== 'webm' || !(durationMs > 0)) return blob;
+        try {
+          // Lê apenas o cabeçalho EBML. Não copia o vídeo inteiro para RAM.
+          const headerBytes = new Uint8Array(await blob.slice(0, Math.min(blob.size, 1024 * 1024)).arrayBuffer());
+          let cursor = 0;
+          let segment = null;
+          while (cursor < headerBytes.length) {
+            const id = readEbmlVint(headerBytes, cursor, true);
+            if (!id) return blob;
+            const size = readEbmlVint(headerBytes, cursor + id.length, false);
+            if (!size) return blob;
+            const sizeStart = cursor + id.length;
+            const contentStart = sizeStart + size.length;
+            if (id.value === 0x18538067) {
+              segment = { sizeStart, sizeLength: size.length, sizeValue: size.value, unknown: size.unknown, contentStart };
+              break;
+            }
+            if (size.unknown) return blob;
+            cursor = contentStart + size.value;
+          }
+          if (!segment) return blob;
+
+          let info = null;
+          cursor = segment.contentStart;
+          while (cursor < headerBytes.length) {
+            const id = readEbmlVint(headerBytes, cursor, true);
+            if (!id) break;
+            const size = readEbmlVint(headerBytes, cursor + id.length, false);
+            if (!size || size.unknown) break;
+            const sizeStart = cursor + id.length;
+            const contentStart = sizeStart + size.length;
+            const contentEnd = contentStart + size.value;
+            if (contentEnd > headerBytes.length) break;
+            if (id.value === 0x114D9B74 || id.value === 0x1C53BB6B) {
+              // Se houver SeekHead/Cues, inserir bytes mudaria offsets de índice.
+              // Mantemos o original nesses layouts, sem arriscar corromper o contêiner.
+              return blob;
+            }
+            if (id.value === 0x1549A966) {
+              info = { position: cursor, idLength: id.length, sizeStart, sizeLength: size.length, sizeValue: size.value, contentStart, contentEnd };
+              break;
+            }
+            if (id.value === 0x1F43B675) break; // Cluster: Info já deveria ter aparecido.
+            cursor = contentEnd;
+          }
+          if (!info) return blob;
+
+          let timecodeScale = 1000000;
+          let durationElement = null;
+          let hasCrc = false;
+          cursor = info.contentStart;
+          while (cursor < info.contentEnd) {
+            const id = readEbmlVint(headerBytes, cursor, true);
+            if (!id) return blob;
+            const size = readEbmlVint(headerBytes, cursor + id.length, false);
+            if (!size || size.unknown) return blob;
+            const sizeStart = cursor + id.length;
+            const contentStart = sizeStart + size.length;
+            const contentEnd = contentStart + size.value;
+            if (contentEnd > info.contentEnd) return blob;
+            if (id.value === 0xBF) hasCrc = true;
+            if (id.value === 0x2AD7B1 && size.value > 0 && size.value <= 8) {
+              let scale = 0;
+              for (let i = contentStart; i < contentEnd; i += 1) scale = scale * 256 + headerBytes[i];
+              if (scale > 0) timecodeScale = scale;
+            }
+            if (id.value === 0x4489) durationElement = { contentStart, size: size.value };
+            cursor = contentEnd;
+          }
+
+          const durationValue = durationMs * 1000000 / timecodeScale;
+          if (!Number.isFinite(durationValue) || durationValue <= 0) return blob;
+          const floatBytes = new Uint8Array(8);
+          new DataView(floatBytes.buffer).setFloat64(0, durationValue, false);
+          const mimeType = blob.type || 'video/webm';
+
+          if (durationElement) {
+            if (durationElement.size !== 8 || hasCrc) return blob;
+            const existingDuration = new DataView(
+              headerBytes.buffer,
+              headerBytes.byteOffset + durationElement.contentStart,
+              8
+            ).getFloat64(0, false);
+            if (Number.isFinite(existingDuration) && existingDuration > 0) return blob;
+            // Se o Duration existir zerado/inválido, atualiza apenas seus 8 bytes.
+            return new Blob([
+              blob.slice(0, durationElement.contentStart),
+              floatBytes,
+              blob.slice(durationElement.contentStart + 8)
+            ], { type: mimeType });
+          }
+
+          if (hasCrc) return blob;
+          // Evita inserir bytes em contêineres que tenham índices dependentes
+          // de offsets absolutos. SeekHead costuma ficar no cabeçalho; Cues pode
+          // ficar no início ou no final, por isso também conferimos a cauda.
+          const seekHeadId = [0x11, 0x4D, 0x9B, 0x74];
+          const cuesId = [0x1C, 0x53, 0xBB, 0x6B];
+          if (byteSequenceExists(headerBytes, seekHeadId) || byteSequenceExists(headerBytes, cuesId)) return blob;
+          const tailStart = Math.max(segment.contentStart, blob.size - 1024 * 1024);
+          if (tailStart > 0) {
+            const tailBytes = new Uint8Array(await blob.slice(tailStart).arrayBuffer());
+            if (byteSequenceExists(tailBytes, cuesId)) return blob;
+          }
+          const durationBytes = new Uint8Array(11);
+          durationBytes[0] = 0x44; durationBytes[1] = 0x89; // EBML ID: Duration
+          durationBytes[2] = 0x88; // payload Float64 com 8 bytes
+          durationBytes.set(floatBytes, 3);
+          const newInfoSize = info.sizeValue + durationBytes.length;
+          const encodedInfoSize = encodeEbmlSize(newInfoSize, info.sizeLength);
+          if (!encodedInfoSize || encodedInfoSize.length !== info.sizeLength) return blob;
+
+          const infoIdBytes = headerBytes.slice(info.position, info.position + info.idLength);
+          const patchedInfoBlob = new Blob([
+            blob.slice(0, info.position),
+            infoIdBytes,
+            encodedInfoSize,
+            blob.slice(info.contentStart, info.contentEnd),
+            durationBytes,
+            blob.slice(info.contentEnd)
+          ], { type: mimeType });
+
+          if (segment.unknown) return patchedInfoBlob;
+          const encodedSegmentSize = encodeEbmlSize(segment.sizeValue + durationBytes.length, segment.sizeLength);
+          if (!encodedSegmentSize || encodedSegmentSize.length !== segment.sizeLength) return blob;
+          return new Blob([
+            blob.slice(0, segment.sizeStart),
+            encodedSegmentSize,
+            patchedInfoBlob.slice(segment.contentStart)
+          ], { type: mimeType });
+        } catch (error) {
+          console.warn('Não foi possível atualizar a duração interna do WebM; o arquivo original foi preservado:', error);
+          return blob;
+        }
+      }
+
+      function isWebKitMediaRecorderEngine() {
+        const userAgent = String(navigator.userAgent || '');
+        const isIOS = /iPad|iPhone|iPod/i.test(userAgent) ||
+          (/Macintosh/i.test(userAgent) && Number(navigator.maxTouchPoints || 0) > 1);
+        if (isIOS) return true;
+        const isAppleWebKit = /AppleWebKit/i.test(userAgent);
+        const isChromium = /Chrome|Chromium|CriOS|Edg|OPR|Brave|SamsungBrowser|Vivaldi/i.test(userAgent);
+        return isAppleWebKit && !isChromium;
+      }
+
+      function startMediaRecorderWithCompatibleChunking(recorder) {
+        const isWebm = normalizeVideoMimeType(recorder && recorder.mimeType) === 'video/webm';
+        // Chromium pode finalizar um único WebM com duração indexada quando usa
+        // start() sem timeslice. No WebKit, mantemos blocos periódicos porque o
+        // start() sem intervalo já provocou congelamento dos quadros de vídeo.
+        if (isWebm && !isWebKitMediaRecorderEngine()) recorder.start();
+        else recorder.start(1000);
       }
 
       function normalizeVideoMimeType(mimeType) {
@@ -2330,7 +2571,7 @@
           return 'Formato detectado: MP4 nativo informado pelo navegador.';
         }
         if (extension === 'webm') {
-          return 'Este aparelho gravou em WebM, não em MP4. O arquivo será salvo como .webm; alguns aplicativos móveis podem não aceitar esse formato ou interpretar sua duração de modo diferente. O Teleprompter Natural não renomeia WebM como MP4 nem faz conversão artificial.';
+          return 'Formato WebM (VP8/VP9 com Opus), com arquivo completo preservado. O WhatsApp não lista WebM entre os formatos aceitos como vídeo; para enviar por ele, use a opção Documento e mantenha a extensão .webm. Não renomeie para .mp4.';
         }
         if (extension === 'mov') {
           return 'Formato detectado: QuickTime (.mov), conforme informado pelo navegador.';
@@ -2629,11 +2870,12 @@
           const options = {
             videoBitsPerSecond: $('qualitySelect').value === '1080' ? 4500000 : 2500000,
             audioBitsPerSecond: 128000,
-            // Alinha os quadros-chave aos blocos de 1 s do start(1000).
-            // No muxer MP4 do Chromium, a liberação de cada bloco depende de um IDR.
+            // Mantém quadros-chave em intervalos curtos; o início do gravador
+            // escolhe timeslice ou Blob único conforme o motor e o contêiner.
             videoKeyFrameIntervalDuration: 1000
           };
           const previousRecordingDurationSeconds = lastRecordingDurationSeconds;
+          const previousRecordingUnsaved = hasUnsavedRecording;
           const previousRecordingFormatDiagnostic = lastRecordingFormatDiagnostic;
           const previousRecordingDurationDiagnostic = lastRecordingDurationDiagnostic;
           const previousRecordingIntegrityDiagnostic = lastRecordingIntegrityDiagnostic;
@@ -2756,6 +2998,13 @@
             } else {
               try {
                 acceptedBlob = await correctBlobMimeFromContainer(completedBlob);
+                if (getVideoExtension(acceptedBlob) === 'webm' && completedDurationSeconds > 0) {
+                  const originalWebmBlob = acceptedBlob;
+                  acceptedBlob = await fixWebmDurationMetadata(acceptedBlob, completedDurationSeconds * 1000);
+                  if (acceptedBlob !== originalWebmBlob) {
+                    integrityNote = 'A duração foi gravada nos metadados WebM para melhorar a leitura em players externos.';
+                  }
+                }
                 const inspection = await inspectVideoBlobDuration(acceptedBlob, 12000);
                 inspectedDuration = Number(inspection.duration) || 0;
                 if (inspection.videoWidth <= 0 || inspection.videoHeight <= 0) {
@@ -2788,6 +3037,7 @@
 
             if (!rejectionReason) {
               lastRecordingBlob = acceptedBlob;
+              hasUnsavedRecording = true;
               recordingHadAudioTrack = recordingAudioAvailable;
               lastRecordingDurationDiagnostic = '';
               lastRecordingIntegrityDiagnostic = integrityNote;
@@ -2801,6 +3051,7 @@
               finalVideoName = `teleprompter-natural-${stamp}.${extension}`;
               $('cameraNote').textContent = `Última gravação disponível · ${formatVideoTime(completedDurationSeconds)} · ${(lastRecordingBlob.size / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
             } else {
+              hasUnsavedRecording = previousRecordingUnsaved;
               lastRecordingDurationSeconds = previousRecordingDurationSeconds;
               lastRecordingFormatDiagnostic = previousRecordingFormatDiagnostic;
               lastRecordingDurationDiagnostic = previousRecordingDurationDiagnostic;
@@ -2832,11 +3083,10 @@
               accepted: !rejectionReason
             });
           }, { once: true });
-          // Safari/WebKit pode congelar os quadros de vídeo em gravações MP4
-          // iniciadas sem timeslice, embora o áudio continue. Solicitar blocos
-          // regulares de 1 segundo mantém a trilha de vídeo avançando; os blocos
-          // são reunidos em ordem no evento stop antes de montar o arquivo final.
-          recordingRecorder.start(1000);
+          // Chromium finaliza WebM em um único Blob com duração indexada.
+          // WebKit mantém blocos de 1 s para evitar congelamento de quadros; o
+          // reparo de metadados WebM é aplicado ao concluir a gravação, quando seguro.
+          startMediaRecorderWithCompatibleChunking(recordingRecorder);
           isRecording = true;
           isRecordingPaused = false;
           updateReviewLastButton();
@@ -3044,7 +3294,7 @@
           const preferredOptions = {
             videoBitsPerSecond: Math.max(2500000, Math.min(6500000, width * height * 2.2)),
             audioBitsPerSecond: 128000,
-            // O recortador também usa start(1000); mantenha os IDRs alinhados.
+            // Mantém quadros-chave regulares também durante o recorte/exportação.
             videoKeyFrameIntervalDuration: 1000
           };
           recorder = createMediaRecorder(outputStream, preferredOptions);
@@ -3090,12 +3340,10 @@
               }, 10000);
             }
           };
-          // Também finaliza o trecho em um único Blob para preservar o contêiner.
-          // O WebKit pode parar de atualizar a trilha de vídeo quando o MediaRecorder
-          // é iniciado sem timeslice. Isso também afeta o gravador temporário do recorte:
-          // o áudio continua, mas os quadros ficam congelados. Blocos periódicos evitam
-          // esse defeito e são remontados, em ordem, no evento stop.
-          recorder.start(1000);
+          // Aplica a mesma estratégia compatível com o motor do navegador:
+          // Chromium finaliza WebM em um único Blob com duração indexada; WebKit
+          // mantém blocos periódicos para evitar congelamento de quadros.
+          startMediaRecorderWithCompatibleChunking(recorder);
           await raceTask(waitForExportPromise(temporaryVideo.play(), 15000, 'O navegador não iniciou a reprodução necessária para preparar o recorte.'));
           reportProgress(10, 'Gerando o vídeo final…');
 
@@ -3265,8 +3513,11 @@
         const rangeKey = `${trimStartSeconds.toFixed(2)}:${trimEndSeconds.toFixed(2)}`;
         if (finalTrimmedBlob && finalTrimmedRangeKey === rangeKey) return finalTrimmedBlob;
         $('reviewStatus').textContent = 'Gerando somente o trecho selecionado…';
-        const trimmed = await raceExportTask(exportTask, createTrimmedVideoBlob(trimStartSeconds, trimEndSeconds, exportTask, onProgress));
+        let trimmed = await raceExportTask(exportTask, createTrimmedVideoBlob(trimStartSeconds, trimEndSeconds, exportTask, onProgress));
         if (exportTask && exportTask.cancelled) throw createExportAbortError();
+        if (getVideoExtension(trimmed) === 'webm') {
+          trimmed = await raceExportTask(exportTask, fixWebmDurationMetadata(trimmed, Math.max(0, trimEndSeconds - trimStartSeconds) * 1000));
+        }
         finalTrimmedBlob = trimmed;
         finalTrimmedRangeKey = rangeKey;
         return finalTrimmedBlob;
@@ -3287,11 +3538,12 @@
         // gravação foi finalizada. Repetir Blob.arrayBuffer() aqui era redundante
         // e podia deixar o Safari aguardando indefinidamente durante o salvamento.
         // Só fazemos uma nova leitura quando existe um arquivo recortado.
-        if (isOriginalWithoutTrim && isAndroidDevice()) {
-          // No Android, confirme novamente os metadados do Blob original antes
-          // de entregá-lo ao download/compartilhamento. Isso evita enviar um
-          // contêiner que o próprio navegador já identifica como curto.
-          if (typeof onProgress === 'function') onProgress(90, 'Conferindo a duração e a integridade do vídeo…');
+        if (isOriginalWithoutTrim) {
+          // Confirma duração e presença da trilha de imagem em todos os motores.
+          // Em MP4 fragmentado alguns navegadores não expõem os metadados no
+          // carregamento inicial; nesses casos preservamos o Blob já validado
+          // no encerramento, mas bloqueamos divergências mensuráveis.
+          if (typeof onProgress === 'function') onProgress(90, 'Conferindo duração e imagem do arquivo…');
           const originalInspection = await raceExportTask(exportTask, inspectVideoBlobDuration(blob, 15000));
           const expectedOriginalDuration = Math.max(
             Number(lastRecordingDurationSeconds) || 0,
@@ -3303,10 +3555,10 @@
           if (originalInspection.duration > 0 && expectedOriginalDuration > 0) {
             const durationDifference = Math.abs(originalInspection.duration - expectedOriginalDuration);
             if (durationDifference > Math.max(2.5, expectedOriginalDuration * 0.06)) {
-              throw new Error(`A verificação final encontrou ${formatVideoTime(originalInspection.duration)} no arquivo, mas a gravação registrou ${formatVideoTime(expectedOriginalDuration)}. O download foi bloqueado para não entregar um vídeo incompleto.`);
+              throw new Error(`A verificação final encontrou ${formatVideoTime(originalInspection.duration)} no arquivo, mas a gravação registrou ${formatVideoTime(expectedOriginalDuration)}. O salvamento foi bloqueado para não entregar um vídeo incompleto.`);
             }
           } else if (originalInspection.unavailable) {
-            lastRecordingIntegrityDiagnostic = [lastRecordingIntegrityDiagnostic, 'O navegador não conseguiu reler os metadados finais; o arquivo passou pela conferência feita ao encerrar a gravação.'].filter(Boolean).join(' ');
+            lastRecordingIntegrityDiagnostic = [lastRecordingIntegrityDiagnostic, 'O navegador não conseguiu reler os metadados finais; foi mantida a gravação validada ao encerrar. Confira a reprodução antes de enviar.'].filter(Boolean).join(' ');
           }
         }
 
@@ -3333,6 +3585,9 @@
           if (typeof onProgress === 'function') onProgress(94, 'Verificando a duração do arquivo…');
           const outputInspection = await raceExportTask(exportTask, inspectVideoBlobDuration(blob, 12000));
           const expectedOutputDuration = Math.max(0, trimEndSeconds - trimStartSeconds);
+          if (!outputInspection.unavailable && (outputInspection.videoWidth <= 0 || outputInspection.videoHeight <= 0)) {
+            throw new Error('O arquivo recortado não apresentou uma trilha de imagem válida. O vídeo original continua disponível para nova tentativa.');
+          }
           if (outputInspection.duration > 0 && expectedOutputDuration > 0) {
             const durationDifference = Math.abs(outputInspection.duration - expectedOutputDuration);
             if (durationDifference > Math.max(2.5, expectedOutputDuration * 0.06)) {
@@ -3348,7 +3603,9 @@
         }
         if (typeof onProgress === 'function') onProgress(97, 'Montando o arquivo para download…');
         const filename = getVideoFilename(blob);
-        const file = new File([blob], filename, { type: blob.type, lastModified: Date.now() });
+        // Usa o MIME simples do contêiner (sem parâmetros de codec) no arquivo
+        // final para melhorar a classificação por sistemas de arquivos e apps móveis.
+        const file = new File([blob], filename, { type: mimeType, lastModified: Date.now() });
         if (file.size !== blob.size) throw new Error('O arquivo preparado não corresponde ao tamanho da gravação original.');
         preparedReviewedArtifact = { blob, file, filename, mimeType, extension };
         preparedReviewedSourceBlob = lastRecordingBlob;
@@ -3458,6 +3715,7 @@
           if (saveHandle) {
             try {
               await writeCompleteVideoFile(saveHandle, artifact.file);
+              markLastRecordingAsSaved();
               setReviewProcessingProgress(100, 'Vídeo salvo e conferido no dispositivo.');
               setReviewProcessing(false);
               reviewModal.classList.remove('show');
@@ -3466,6 +3724,7 @@
               console.warn('Não foi possível concluir a gravação no destino escolhido; usando o download do navegador:', writeError);
               setReviewProcessing(false);
               downloadBlob(artifact.file, artifact.filename);
+              markLastRecordingAsSaved();
               reviewModal.classList.remove('show');
               showToast('O destino escolhido não confirmou o salvamento. O arquivo completo foi enviado aos Downloads do navegador como alternativa.', 6500);
             }
@@ -3473,6 +3732,7 @@
             setReviewProcessingProgress(100, 'Arquivo pronto. Iniciando o download…');
             setReviewProcessing(false);
             downloadBlob(artifact.file, artifact.filename);
+            markLastRecordingAsSaved();
             reviewModal.classList.remove('show');
           }
         } catch (error) {
@@ -3494,6 +3754,20 @@
         }
       }
 
+      function createNativeShareFile(artifact) {
+        if (!artifact || !artifact.file) return null;
+        // WhatsApp lista MP4/MOV etc. como vídeo, mas não WebM. No Web Share,
+        // enviar WebM como arquivo genérico favorece o fluxo de Documento;
+        // o nome/extensão e os bytes originais permanecem intactos.
+        if (artifact.extension === 'webm') {
+          return new File([artifact.blob], artifact.filename, {
+            type: 'application/octet-stream',
+            lastModified: Date.now()
+          });
+        }
+        return artifact.file;
+      }
+
       async function shareReviewedVideo() {
         if (isExportingVideo) return;
         isExportingVideo = true;
@@ -3513,9 +3787,10 @@
 
           // Não aguarda animações antes de navigator.share: isso preserva melhor
           // a ativação do toque exigida por alguns navegadores móveis.
+          const nativeShareFile = createNativeShareFile(artifact);
           let canShareFile = false;
-          if (navigator.share && typeof navigator.canShare === 'function') {
-            try { canShareFile = navigator.canShare({ files: [artifact.file] }); }
+          if (nativeShareFile && navigator.share && typeof navigator.canShare === 'function') {
+            try { canShareFile = navigator.canShare({ files: [nativeShareFile] }); }
             catch (capabilityError) { console.warn('O navegador não conseguiu validar o compartilhamento de arquivos:', capabilityError); }
           }
           if (canShareFile) {
@@ -3523,10 +3798,13 @@
             $('reviewStatus').textContent = `Arquivo pronto (${artifact.extension.toUpperCase()}). Abrindo o menu de compartilhamento…`;
             try {
               await navigator.share({
-                files: [artifact.file],
+                files: [nativeShareFile],
                 title: 'Gravação — Teleprompter Natural',
-                text: 'Vídeo revisado com o Teleprompter Natural.'
+                text: artifact.extension === 'webm'
+                  ? 'Vídeo WebM. No WhatsApp, escolha enviar como Documento para preservar o arquivo completo.'
+                  : 'Vídeo revisado com o Teleprompter Natural.'
               });
+              markLastRecordingAsSaved();
               reviewModal.classList.remove('show');
               return;
             } catch (shareError) {
@@ -3541,8 +3819,11 @@
           if (exportTask.cancelled) throw createExportAbortError();
           setReviewProcessing(false);
           downloadBlob(artifact.file, artifact.filename);
+          markLastRecordingAsSaved();
           reviewModal.classList.remove('show');
-          showToast('O compartilhamento direto não foi concluído. O mesmo arquivo final foi baixado para você anexar no WhatsApp ou YouTube.', 6000);
+          showToast(artifact.extension === 'webm'
+            ? 'Vídeo WebM baixado. Para enviar no WhatsApp, anexe-o como Documento.'
+            : 'O compartilhamento direto não foi concluído. O mesmo arquivo final foi baixado para você anexar no WhatsApp ou YouTube.', 6500);
         } catch (error) {
           if (error && error.name === 'AbortError') {
             $('reviewStatus').textContent = 'Preparação cancelada. A gravação original continua disponível na revisão.';
@@ -3562,7 +3843,12 @@
         }
       }
 
+      function markLastRecordingAsSaved() {
+        hasUnsavedRecording = false;
+      }
+
       function clearLastRecordingState() {
+        hasUnsavedRecording = false;
         reviewVideo.pause();
         reviewModal.classList.remove('show');
         if (reviewObjectUrl) { URL.revokeObjectURL(reviewObjectUrl); reviewObjectUrl = null; }
@@ -3659,9 +3945,19 @@
         const hasVideo = Boolean(lastRecordingBlob && lastRecordingBlob.size > 0);
         if (hasVideo && navigator.share && navigator.canShare) {
           try {
-            const file = new File([lastRecordingBlob], getVideoFilename(), { type: lastRecordingBlob.type || 'video/webm' });
+            const extension = getVideoExtension(lastRecordingBlob);
+            const file = new File([lastRecordingBlob], getVideoFilename(), {
+              type: extension === 'webm' ? 'application/octet-stream' : (lastRecordingBlob.type || 'video/mp4')
+            });
             if (navigator.canShare({ files: [file] })) {
-              await navigator.share({ files: [file], title: 'Gravação — Teleprompter Natural', text: 'Vídeo gravado com o Teleprompter Natural.' });
+              await navigator.share({
+                files: [file],
+                title: 'Gravação — Teleprompter Natural',
+                text: extension === 'webm'
+                  ? 'Vídeo WebM. No WhatsApp, escolha enviar como Documento para preservar o arquivo completo.'
+                  : 'Vídeo gravado com o Teleprompter Natural.'
+              });
+              markLastRecordingAsSaved();
               stopModal.classList.remove('show');
               return;
             }
@@ -3670,8 +3966,11 @@
             console.warn('Compartilhamento nativo indisponível:', error);
           }
           downloadBlob(lastRecordingBlob, getVideoFilename());
+          markLastRecordingAsSaved();
           stopModal.classList.remove('show');
-          showToast('O compartilhamento de arquivos não está disponível aqui. O vídeo foi baixado para você anexar.');
+          showToast(getVideoExtension(lastRecordingBlob) === 'webm'
+            ? 'Vídeo WebM baixado. Para enviar no WhatsApp, anexe-o como Documento.'
+            : 'O compartilhamento de arquivos não está disponível aqui. O vídeo foi baixado para você anexar.');
           return;
         }
         if (!hasVideo && navigator.share) {
@@ -3685,7 +3984,10 @@
         }
         if (hasVideo) {
           downloadBlob(lastRecordingBlob, getVideoFilename());
-          showToast('Compartilhamento indisponível neste navegador. Vídeo baixado; anexe-o no aplicativo desejado.');
+          markLastRecordingAsSaved();
+          showToast(getVideoExtension(lastRecordingBlob) === 'webm'
+            ? 'Vídeo WebM baixado. Para enviar no WhatsApp, anexe-o como Documento.'
+            : 'Compartilhamento indisponível neste navegador. Vídeo baixado; anexe-o no aplicativo desejado.');
         } else {
           try {
             await navigator.clipboard.writeText(editor.value);
@@ -3830,7 +4132,7 @@
         event.target.value = '';
       });
 
-      ['speedRange', 'fontRange', 'widthRange', 'positionRange', 'highlightColor', 'mirrorToggle', 'qualitySelect', 'countdownToggle'].forEach((id) => {
+      ['speedRange', 'fontRange', 'widthRange', 'horizontalPositionSelect', 'positionRange', 'highlightColor', 'mirrorToggle', 'qualitySelect', 'countdownToggle'].forEach((id) => {
         $(id).addEventListener('input', () => { updateControlLabels(); persistSettings(); });
         $(id).addEventListener('change', () => { updateControlLabels(); persistSettings(); });
       });
@@ -3854,6 +4156,15 @@
         $('widthRange').value = $('recordWidthRange').value;
         updateControlLabels();
         persistSettings();
+      });
+      document.querySelectorAll('[data-text-position]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const nextPosition = button.dataset.textPosition;
+          if (!['left', 'center', 'right'].includes(nextPosition)) return;
+          $('horizontalPositionSelect').value = nextPosition;
+          updateControlLabels();
+          persistSettings();
+        });
       });
       $('reviewLastBtn').addEventListener('click', () => {
         if (lastRecordingBlob && lastRecordingBlob.size > 0 && !isRecording) openReviewModal();
@@ -3988,7 +4299,14 @@
         }
       });
       window.addEventListener('resize', updateReadPosition);
-      window.addEventListener('beforeunload', () => {
+      window.addEventListener('beforeunload', (event) => {
+        if (isRecording || isFinalizingRecording || hasUnsavedRecording) {
+          // Antes de exibir a confirmação, não encerre câmera nem revogue a URL:
+          // se a pessoa escolher permanecer na página, a sessão deve continuar.
+          event.preventDefault();
+          event.returnValue = '';
+          return;
+        }
         releaseRecordingCaptureStream();
         if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
         if (reviewObjectUrl) URL.revokeObjectURL(reviewObjectUrl);
